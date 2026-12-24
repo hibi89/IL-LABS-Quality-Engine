@@ -56,6 +56,18 @@ def demo():
 
 
 def run(args):
+    if args.command == "discover":
+        from dataclasses import asdict
+        from .discover import discover, audit
+        training, observations = read(args.training), read(args.observations)
+        require(isinstance(observations, list) and 0 < len(observations) <= 10000,
+                "expected 1..10000 observations")
+        rules = discover(training)
+        require(len(rules) * len(observations) <= 2000000, "split the observation batch")
+        findings = [audit(rules, row) for row in observations]
+        count = sum(bool(x["alerts"]) for x in findings)
+        report = dict(scope="advisory_only", rules=[asdict(r) for r in rules], rows=findings)
+        return {"discovery.json": pretty(report)}, f"{len(rules)} candidates / {count} flagged rows (advisory)", 0
     if args.command == "motion":
         buffer = io.StringIO()
         writer = csv.writer(buffer, lineterminator="\n")
@@ -84,9 +96,13 @@ def main(argv=None):
     for name, help_text in [("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
+                            ("discover", "learn relationships from clean JSON and flag deviations"),
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name == "discover":
+            cmd.add_argument("training", type=Path)
+            cmd.add_argument("observations", type=Path)
         if name in ("plan", "check"):
             cmd.add_argument("spec", type=Path)
         if name == "check":

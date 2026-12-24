@@ -24,3 +24,7 @@
 ## QE-11 · 판정 사유 계약
 
 선택 기능으로 추가했습니다. Python 3.12 및 3.13 자체 테스트 각각 32/32, 기존 데모 및 SQLite 16/16 통과. 독립 검수 미실행.
+
+### 2026-12-24 KST · feature/auto-relations
+
+기준 feature/decision-reasons @ 9722a8697aa9cee59cd48a5dfd7ab98eddfc906c. discover 명령과 독립된 후보 관계 탐색 모듈을 추가했다. compileall, 로컬 unittest 39개, demo 회귀 및 복구, SQLite 16건을 확인했다. 스키마와 기존 판정 경로는 유지했다. 독립 검수와 배포는 미실행이다. 신규 데이터로 오경보와 미관측 범위를 추가 측정하기 전까지 자동 차단에 쓰지 않는다.
