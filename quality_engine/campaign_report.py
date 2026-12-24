@@ -214,6 +214,16 @@ def render(report):
                          f" / 비교 가능 {history['compared_bins']}개"
                          f" · 학습 시점 {history['recent']} · 대조 시점 {history['controls']}"
                          f" · 평가 시점 {history['as_of']}")
+                if 'probe_at' in history:
+                    note += (f"<br>사전 검산 시점 {history['probe_at']} · 공통 점수 "
+                             f"{history['common']} / {history['labeled']}건 · 선택한 이력 "
+                             f"{history['selected']+1} / {len(history['periods'])}개"
+                             f" · 검산 음성 판정 {history['probe_negatives']}건 중 "
+                             f"오경고 {history['probe_flags']}건")
+                    if history['reason']=='contradictory_probe':
+                        note += ' · 검산 결과와 충돌해 보류'
+                    elif history['reason']=='insufficient_probe':
+                        note += ' · 검산 표본이 부족해 보류'
                 if history['expired']:
                     note += ' · 라벨 사용 기한 경과로 보류'
                 if review['reasons'].get('unsupported_controls'):

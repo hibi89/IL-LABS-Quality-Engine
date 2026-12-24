@@ -40,3 +40,31 @@ def window_example(name,seed,policy,budget):
                          panel(3,recent),as_of=clock,max_age=2,bins=2,minimum=20)
     request.update(run_id=name,clock=clock,adapter=name,revision='sensor-v2')
     return request,replace(adapter,name=name,version='sensor-v2',run=run,review=study)
+
+
+def period_example(name,seed,policy,budget):
+    from dataclasses import replace
+    from .advisory import from_periods
+    from .drift import Panel
+    from .recurrence import prepare
+
+    def panel(t,regime):
+        def label(i):
+            if regime=='novel':
+                return bool((i//2)%2)
+            return bool(i%2)!=(regime=='reverse')
+        return Panel(t,[dict(id=f'panel{t}.{i}',score=.85 if i%2 else .15,
+                             label=label(i)) for i in range(240)])
+
+    def run(i,x):
+        return dict(value=int(x['b'] if name=='review-novel' else x['a']),
+                    risk=.15 if x['a'] else .85)
+
+    archive = prepare([(panel(0,'reverse'),panel(1,'reverse')),
+                       (panel(2,'stable'),panel(3,'stable'))],bins=2,minimum=20)
+    variant = {'review-return':'reverse','review-after':'stable','review-novel':'novel'}[name]
+    study = from_periods('periods-v1',lambda y:y['risk'],archive,panel(4,variant),
+                         as_of=5,max_age=6)
+    request,adapter = example(seed,policy,budget)
+    request.update(run_id=name,clock=5,adapter=name,revision='sensor-v3')
+    return request,replace(adapter,name=name,version='sensor-v3',run=run,review=study)

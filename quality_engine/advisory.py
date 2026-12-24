@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from . import drift as periods
+from . import recurrence
 from .calibration import fit,metrics
 from .contracts import digest,label,number,require
 from .risk import Gate,calibrate_gate,decided_gate,triage
@@ -16,7 +17,7 @@ class Review:
     measure: object
     learner: dict
     gate: Gate
-    history: periods.History | None = None
+    history: periods.History | recurrence.Selection | None = None
 
 
 def from_history(version,measure,training,controls,*,bins=5,minimum=10,decided_percent=None):
@@ -38,6 +39,19 @@ def from_windows(version,measure,earlier,recent,controls,*,as_of,max_age,bins=12
     return result
 
 
+def from_periods(version,measure,archive,probe,*,as_of,max_age,max_probe_age=1,minimum_probe=30):
+    """Only the checked selection is exposed to the campaign adapter."""
+    model,gate,selection = recurrence.choose(archive,probe,as_of=as_of,max_age=max_age,
+                                             max_probe_age=max_probe_age,minimum_probe=minimum_probe)
+    study = Review(version,measure,model,gate,selection)
+    describe(study)
+    return study
+
+
+def _period_module(history):
+    return recurrence if type(history) is recurrence.Selection else periods
+
+
 def input_id(index,data):
     """Stable input ID across revisions. Use the same index convention in old labels."""
     return digest([index,data])
@@ -52,7 +66,9 @@ def describe(study):
             'inconsistent controls or learner')
     extra = {}
     if study.history is not None:
-        periods.validate(study.history,gate,study.history.as_of)
+        _period_module(study.history).validate(study.history,gate,study.history.as_of)
+        if type(study.history) is recurrence.Selection:
+            require(study.history.rule=='checked','unchecked period comparison')
         extra.update(history=study.history.describe(),ordering=gate.ordering)
     else:
         require(gate.ordering=='score','local ordering requires dated labels')
@@ -98,7 +114,8 @@ def review(study,spec,observations):
     if any(digest(key) in known for key in seen):
         return dict(status='HOLD',reason='overlapping_samples')
     result = (triage(study.learner,study.gate,items) if study.history is None else
-              periods.apply(study.learner,study.gate,study.history,items,at=study.history.as_of))
+              _period_module(study.history).apply(study.learner,study.gate,study.history,
+                                                  items,at=study.history.as_of))
     require(describe(study)==spec,'review changed while scoring')
     estimates = result['guarded']
     counts = Counter({k:0 for k in ('positive','negative','held')})

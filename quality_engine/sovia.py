@@ -27,6 +27,7 @@ def options(message):
     require(payload['adapter'] in ('local-quota','integer-study','integer-checked',
                                     'timeline-stale','timeline-fixed','rule-pair','review-study',
                                     'review-shift','review-late','review-expired',
+                                    'review-return','review-novel','review-after',
                                     'pair-declared','pair-inferred','pair-reuse','pair-except',
                                     'quota-recheck','quota-regression','quota-overlap','quota-stop'),
             'unregistered adapter')

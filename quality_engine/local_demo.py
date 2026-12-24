@@ -85,6 +85,9 @@ def registered(name,seed=812,policy='legacy7',budget=64):
                              exceptions=exceptions)
         return spec,Adapter(name,'order-v1','permutation-v1' if known else 'unspecified',
                             total,pairs=checks,reuse_controls=name=='pair-reuse')
+    if name in ('review-return','review-novel','review-after'):
+        from .review_fixture import period_example
+        return period_example(name,seed,policy,budget)
     if name in ('review-shift','review-late','review-expired'):
         from .review_fixture import window_example
         return window_example(name,seed,policy,budget)
