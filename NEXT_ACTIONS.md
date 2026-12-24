@@ -28,3 +28,7 @@
     python -B -m quality_engine verify-run runs/next
 
 59회 정지와 102회 보류가 정상이다. 고정된 세 사례는 통과하나 수정 후 정상 입력 하나가 실패한다. 대조용 quota-recheck.json에서는 관측 재검사도 통과한다. 원본 상태는 두 경우 모두 HOLD다. [이전 진행 큐](https://github.com/hibi89/IL-LABS-Quality-Engine/blob/75a685a63e9c1e6fe61974e98a9951e5ee410941/NEXT_ACTIONS.md)는 완료 이력으로만 읽는다.
+
+## 후속 실행 착수
+
+기존 결과를 보존하고 QE13-006의 별도 명세부터 확인한다. 이후 실제 격리 상태 복구, 시점이 다른 라벨로 검증한 오탐률, 희소한 복수 오류를 순서대로 다룬다. 기존 최종 제품과 앞서 미달한 가중치 조정 실험은 새 평가로 세지 않는다.
