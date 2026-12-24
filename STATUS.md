@@ -1,6 +1,6 @@
 # 검증 상태 · 2026-12-25 KST
 
-**10~20단계의 실행 가능한 구현 후보를 연결했다.** Windows 11, CPython 3.11.9와 3.13.17에서 마지막 실행 코드 [65ce9ae](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678)를 확인했다. [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에서 점수 실험 번호를 분리했다. [새 사본 검증](docs/VALIDATION.md) · [실험별 비교](EXPERIMENT_REGISTRY.md) · [다음 작업](NEXT_ACTIONS.md)
+**10~20단계의 실행 가능한 구현 후보를 연결했다.** Windows 11, CPython 3.11.9와 3.13.17에서 마지막 실행 코드 [65ce9ae](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678)를 확인했다. [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에서 점수 실험 번호를 분리했다. [68bc35d](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/68bc35dbea7a43351e3aca6da489d712ee7a57e7)의 합성 스레드 예제와 [67d0fc4](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67d0fc40d7ccca631626c003cebcc54d9f73c48a)의 검산기가 후속 변경이다. [새 사본 검증](docs/VALIDATION.md) · [실험별 비교](EXPERIMENT_REGISTRY.md) · [다음 작업](NEXT_ACTIONS.md)
 
 기본 정책은 **7단계**다. 8·9단계는 이전 API로 선택하며 신규 후보도 명시한 경우에만 사용한다. 독립 기술·디자인 검수 NOT_RUN, 모델 적합성 MODEL_UNVERIFIED, 공식 인수 UNASSESSED, 상용화 HOLD, 병합·배포·등록 NOT_AUTHORIZED. 이 결과는 개발자의 자체 검증이다.
 
@@ -12,7 +12,7 @@
 |11|관측 창, 전략·비용별 피드백, 예산 회수, 호출 묶기와 취소|환경 전환 시험에서 후회가 줄어도 총비용이 커지는 조건이 있었다.|
 |12|Python AST·심벌 표, 호출·전역 대입·입출력 관측, 전후 영향 그래프. [참조 24종](experiments/QE12-003/reference.csv)|동적 참조·실행 중 재할당·다른 언어는 미확정이다. 그래프로 회귀를 생략하지 않는다.|
 |13|비율·보존·단조·대칭·주기·불변·역연산·조건부 관계, 정수 개입, 정상 예외를 사전에 고정한 입력 쌍 대조|학습과 검증의 공통 편향, 합법적 예외가 있는 경우 오판한다. 선언과 추정을 분리한다.|
-|14|제어 시계, 취소·부분 실패·재시도·순서·중복 및 6개 교차 순서, 초기 상태 복구와 장부 연결|오래된 상태 쓰기 4건을 재현했다. 실제 스레드 경쟁·외부 서비스 복구는 미검증이다.|
+|14|제어 시계, 취소·부분 실패·재시도·순서·중복, 초기 상태 복구. [두 스레드와 메모리 SQLite](experiments/QE14-003/summary.csv)에서 6개 순서 중 4개 덮어쓰기와 6개 공통 오류 재현|읽기와 쓰기 경계를 제어했다. 동시 쓰기 경쟁·외부 서비스 복구는 미검증이다.|
 |15|회전·저불일치·투영·조합·우선순위·이웃·희귀사건 탐색과 제거 대조. 마스크 12축, 통합 자동 축 선택 2~8축|혼합 단일에서 우세했지만 일부 블록의 두 오류와 고차원 정확 조건에서 손실이 있다.|
 |16|층별 개입과 반사실, 부분집합·순서·입력 쌍 축소, 여러 명세 위반 분리, 결정적 음성 대조의 선택적 재사용|개별 입력은 변경 12개 이내에서만 크기 순 전수 확인 가능하다. 예산·판정 부족이나 교란이 남으면 최소성 미확인이다.|
 |17|독립 라벨 보정과 전용 정상 대조, 점수 반전·분포 이동·누락·보류·오탐·미탐 대조|독립 정상 대조가 있어도 실측 오탐률이 매회 5% 이하라는 보장은 없다. 점수는 자문용이다.|

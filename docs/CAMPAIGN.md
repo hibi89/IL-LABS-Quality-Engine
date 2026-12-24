@@ -263,3 +263,24 @@ Python API에서 한 필드가 전체 출력에 영향을 주지 않아야 하�
     python -B -m quality_engine campaign --request examples/quota-overlap.json --out runs/overlap
     python -B -m quality_engine campaign --request examples/quota-stop.json --out runs/stopped
     python -B -m quality_engine campaign --request examples/pair-except.json --out runs/discount
+
+## 읽기와 쓰기가 겹친 두 작업 대조
+
+[합성 SQLite 예제](../examples/ordered_writes.py)는 두 스레드가 각각 독립 연결을 열어 같은 수량에 2와 5를 더합니다. 초기량은 17입니다. 예제 안에서 새 메모리 공간을 만들고, 각 순서가 끝날 때 대기 중인 작업을 취소하고 스레드가 끝났는지 검사합니다. 연결을 닫기 전에 시작 상태와 같은지도 확인합니다. 사용자의 DB 경로나 임의 SQL을 받지 않습니다.
+
+    python -B -m examples.ordered_writes runs/writes
+    python -B -m quality_engine verify-run runs/writes/atomic
+    python -B -m quality_engine verify-run runs/writes/stale
+    python -B -m quality_engine verify-run runs/writes/double
+
+새 출력 폴더를 지정하세요. 12회에서 중단을 요청하면 미리보기 5회와 첫 순서 4회까지 9회에서 멈춥니다. 이어 한 순서를 도중에 자르지 않고 재개합니다. 각 폴더의 final/report.html과 pause-9/report.html을 비교하세요.
+
+|하위 폴더|같은 6개 순서의 결과|장부 합계|판정|
+|---|---|---:|---|
+|atomic|현재 수량에 증가분을 더해 모두 24|29|OBSERVED_PASS|
+|stale|둘 다 17을 읽은 네 순서에서 늦게 쓴 쪽에 따라 19 또는 22|33|HOLD|
+|double|두 작업의 증가량을 모두 두 배로 계산해 여섯 번 모두 31|33|HOLD|
+
+오류를 찾은 두 가지 방식에서는 처음 실패한 순서를 4회로 다시 확인합니다. 6개 순서의 결과가 같아도 업무상 정답인지는 별도로 확인해야 합니다. 미리 명시한 최종 수량 24 기준을 제거하면 이 예제의 순서 판정은 UNASSESSED입니다.
+
+같은 명령은 세 방식을 150회씩 교대 측정합니다. 바로 아래의 pairs.csv, traces.json, summary.csv에 별도 측정 결과가 있습니다. [검증한 자료](../experiments/QE14-003/summary.csv)와 비교할 때 컴퓨터마다 달라지는 시간과 메모리는 구분하세요. 두 스레드의 읽기 이후에 쓰기 신호를 순차로 보냅니다. SQLite의 공유 메모리 연결 지원이 필요합니다. 동시 쓰기 잠금 경쟁이나 여러 프로세스 사이의 복구 시험은 포함하지 않습니다.

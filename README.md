@@ -18,6 +18,8 @@ python -B -m quality_engine verify-run runs/quota
 
 추가 사례는 [조건부 동등성, 관측 재사용, 회귀 중단](docs/CAMPAIGN.md)에서 확인하세요. 정원 예제의 정상 수정은 102회에서 90회로 줄었습니다. 같은 입력의 고정 시험을 네 사본에서 수행한 기록이 명세에 맞는지 다시 판정합니다. 재현된 회귀에서 일찍 중단한 경우 미완료 입력 수를 따로 표시합니다.
 
+두 작업이 합계 24를 지키는지도 확인할 수 있습니다. `python -B -m examples.ordered_writes runs/writes`는 메모리 SQLite에 두 작업 스레드를 연결해 같은 입력을 여섯 순서로 실행합니다. [순서별 결과](experiments/QE14-003/summary.csv) · [예제와 한계](docs/CAMPAIGN.md)
+
 ## 고정 회귀 검사
 
 **이번 수정에서 무엇이 좋아졌고, 어떤 오류가 다시 생겼을까?**

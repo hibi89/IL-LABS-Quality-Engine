@@ -50,3 +50,7 @@
 |[9e5e3ee](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/9e5e3eebe90eac7f667a391fb9fb6702cf75a906)|QE19-004|고정 관측 재사용과 반복 회귀의 조기 보류, 이후 두 실험 사전등록|
 |[65ce9ae](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678)|QE17-007, 15-011|판정한 정상 사례에서의 오탐 제한과 희소 오류의 제한적 재탐색|
 |[a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)|자료 번호|기존 점수 통합과 겹친 후속 실험 번호를 정정. 원자료와 요약 수치 동일|
+|[6936672](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/693667238e7aff9e5c95006f1375066cc579cd42)|문서|회귀 범위와 선택 기능, 인계 및 운영 한계 정리|
+|[63bd10b](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/63bd10bb08772be3ff84a41270a8f68224263053)|QE14-003|두 작업의 SQLite 순서와 수기 합계 대조 사전등록|
+|[68bc35d](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/68bc35dbea7a43351e3aca6da489d712ee7a57e7)|QE14-003|두 독립 연결의 읽기·쓰기 경계 제어와 여섯 회귀검사|
+|[67d0fc4](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67d0fc40d7ccca631626c003cebcc54d9f73c48a)|QE14-003|450개 측정과 대표 18개 순서, 지문 및 집계 검산|

@@ -1,6 +1,6 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-대상은 `hibi89/IL-LABS-Quality-Engine`의 `feature/autonomous-quality-engine`이다. 10~20단계 구현과 후속 회귀를 완료한 **자체 검증 후보**다. 마지막 실행 코드 [65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678). 검산기와 자료의 새 실험 번호는 [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에 반영했다. 엔진 파일과 260개 회귀검사는 그대로다. 이 문서를 포함하는 후속 커밋은 문서만 변경한다. 문서와 이전 누적 기록이 다르면 원격 HEAD의 코드와 원장을 확인한다.
+대상은 `hibi89/IL-LABS-Quality-Engine`의 `feature/autonomous-quality-engine`이다. 10~20단계 구현과 후속 회귀를 완료한 **자체 검증 후보**다. 엔진 실행 코드 [65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678). 검산기와 자료의 새 실험 번호는 [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에 반영했다. 후속 [68bc35d](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/68bc35dbea7a43351e3aca6da489d712ee7a57e7)에서 두 스레드의 SQLite 순서 예제와 회귀검사 6개를, [67d0fc4](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67d0fc40d7ccca631626c003cebcc54d9f73c48a)에서 측정 자료와 검산기를 추가했다. 엔진 파일은 그대로다. 이 문서를 포함하는 후속 커밋은 문서만 변경한다. 문서와 이전 누적 기록이 다르면 원격 HEAD의 코드와 원장을 확인한다.
 
 ## 1. 현재 판본 확인
 
@@ -34,13 +34,20 @@
     python -B -m quality_engine campaign --out runs/stopped --resume
     python -B -m quality_engine verify-run runs/stopped
 
-앞의 두 수정 사본은 각각 102·90회에 16개 관측의 보강 판정을 모두 통과한다. 마지막 사본은 74회에 같은 회귀를 두 번 관측해 5개 입력의 대조를 마치지 못하고 보류한다. 세 원본 모두 HOLD다. 별도 사본에 수정 사항을 적용하는 것은 신뢰된 실행기에서만 허용한다. [단계별 검증 기록](docs/VALIDATION.md)의 15개 보관 실험과 [실험 원장](EXPERIMENT_REGISTRY.md)을 대조한다.
+앞의 두 수정 사본은 각각 102·90회에 16개 관측의 보강 판정을 모두 통과한다. 마지막 사본은 74회에 같은 회귀를 두 번 관측해 5개 입력의 대조를 마치지 못하고 보류한다. 세 원본 모두 HOLD다. 별도 사본에 수정 사항을 적용하는 것은 신뢰된 실행기에서만 허용한다. [단계별 검증 기록](docs/VALIDATION.md)의 16개 보관 실험과 [실험 원장](EXPERIMENT_REGISTRY.md)을 대조한다.
+
+메모리 SQLite 예제는 새 출력 경로에서 아래처럼 실행한다. 세 방식마다 계획을 새로 세우고 중단과 재개를 거쳐 별도의 장부를 만든다. 150회 짝 비교는 장부와 따로 측정한다.
+
+    python -B -m examples.ordered_writes runs/writes
+    python -B -m quality_engine verify-run runs/writes/stale
+
+정상 상대 증가(atomic)는 29회, 덮어쓰기(stale)와 잘못된 증가량(double)은 재현 포함 각각 33회다. 초기량 17에 2와 5를 더한다. 두 작업이 함께 읽은 뒤 덮어쓰면 마지막 순서에 따라 19 또는 22가 나왔다. 공통 오류는 항상 31이어서 [미리 정한 합계 24와 비교](experiments/QE14-003/summary.csv)해야 드러났다. [제어한 경계와 미검증 범위](docs/CAMPAIGN.md)를 먼저 확인한다.
 
 ## 3. 코드 위치
 
 - 고정 회귀는 `plan.py → evaluate.py → report.py`, 예산형 캠페인은 `__main__.py → campaign.plan → audit → journal → campaign_report.export` 순으로 확인한다. SOVIA 로컬 메시지는 `sovia.py`, 읽기 전용 검산은 `receipt.py`다.
 - 정책은 `adaptive`, `transfer`, `selective`, `sequential`, `allocation`, `sampling`, `neighbors`에 나뉜다. 기본은 7단계다. 전수 자료와 사후 명세를 정책 선택에 넘기지 않는다.
-- 가설과 원인은 `relations`, `intervention`, `equivalence`, `dependencies`, `module_values`, `causes`에서 대조한다. 시간 순서 시험은 `scenarios`, `timeline`을 함께 본다. 보정과 전이는 `calibration`, `risk`, `advisory`, `experience`에 있다.
+- 가설과 원인은 `relations`, `intervention`, `equivalence`, `dependencies`, `module_values`, `causes`에서 대조한다. 시간 순서 시험은 `scenarios`, `timeline`과 [SQLite 순서 예제](examples/ordered_writes.py)를 함께 본다. 보정과 전이는 `calibration`, `risk`, `advisory`, `experience`에 있다.
 - 조건부 동등성의 비교 제외와 축소 범위는 `equivalence.Equivalence.exceptions`에서 확인한다. `advisory.from_history`에서 판정한 정상 사례의 오탐률을 제한할 때는 `decided_percent`를 시험 전에 지정한다. 기본 보정 방식과 별도다.
 - 수정 검증은 `repair.py`, `campaign._verify_candidate`, `recheck.py`다. 검토된 코드의 분리 사본만 실행한다. 수정 검증과 제품 원본 판정은 별개다.
 - 다른 실행기의 표준 입출력은 `exchange.stream`, 파일 한 건은 `exchange.advance`다. 대화 중에는 배타적 작성자 잠금을 갖는다. 외부 프로그램의 실행 결과를 알 수 없으면 먼저 대상 측을 확인한다. 무조건 재호출하지 않는다.
