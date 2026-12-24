@@ -11,6 +11,7 @@ from quality_engine.adaptive import schedule
 from quality_engine.allocation import allocate
 from quality_engine.sampling import sample
 from quality_engine.census import MODES as CENSUS
+from quality_engine.confirmation import MODES as CONFIRM
 from quality_engine.selective import screen
 from quality_engine.sequential import sequential_screen, RULES
 from quality_engine.transfer import prior, STRATEGIES
@@ -44,7 +45,7 @@ def policy(key, observe, designs, d, calls, seed, products):
                       batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])
     if key in ('close','unrelated','opposite','revisit','combined','witness','bounded'):
         return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d,contrast=key)
-    if key in CENSUS:
+    if key in CENSUS or key in CONFIRM:
         return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d,census=key)
     if key in ('near0','near1','near3','nearD'):
         return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d if key=='nearD' else int(key[-1]))
@@ -112,7 +113,7 @@ def labels(rep, n, d, mode, base):
     return faults
 
 
-def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False, neighborhood=False, contrasts=False, census=False):
+def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False, neighborhood=False, contrasts=False, census=False, confirmation=False):
     n = len(designs)
     d = len(designs[0]['changes'])
     seed = 812+20*rep
@@ -167,6 +168,9 @@ def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CA
                               ('clean_block','empty_at','repeat_at','census_stop','census_stop_at',
                                'census_reused','census_pending','paid_scan','paid_opposite',
                                'paid_adjacent','paid_cover','paid_finish','paid_spread')})
+            if confirmation:
+                extra.update({k:decision.get(k) for k in
+                              ('single_at','single_block','chosen','paid_confirm')})
             if locality:
                 trace = result['trace']
                 extra['switches'] = sum(t[0]!=u[0] for t,u in zip(trace,trace[1:]))

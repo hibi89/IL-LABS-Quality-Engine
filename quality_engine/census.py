@@ -11,8 +11,11 @@ MODES = ('census', 'without-empty', 'without-cover', 'without-audit',
 
 
 class Census:
+    designs = MODES
+    project_extra = True
+
     def __init__(self, n, d, budget, seed, mode, propose):
-        if mode not in MODES:
+        if mode not in self.designs:
             raise ValueError('unknown census design')
         self.mode, self.n, self.d, self.seed = mode, n, d, seed
         self.size = 1 << d
@@ -32,7 +35,7 @@ class Census:
         yield origin ^ (self.size-1), 'opposite'
         for axis in axes:
             yield origin ^ (1 << axis), 'adjacent'
-        if self.mode != 'without-cover':
+        if self.project_extra and self.mode != 'without-cover':
             for mask in self.propose(self.d, 'projection', self.seed + 49979687*(j+1),
                                      min(8, self.size)):
                 yield mask, 'cover'
