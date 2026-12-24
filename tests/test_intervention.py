@@ -76,3 +76,41 @@ class Interventions(TestCase):
         self.assertEqual(main(args+['--resume']),1)
         report = read(self.root/'final/report.json')
         self.assertEqual(report['counts']['CANDIDATE'],1)
+
+    def test_cross_check_early_inner_outer_and_step(self):
+        for n,(fn,expected) in enumerate(((lambda x:x==11,'CANDIDATE'),(lambda x:x==2,'CANDIDATE'),
+                                         (lambda x:x==19,'HOLD'),(lambda x:x>=18,'HOLD'))):
+            a = replace(self.adapter,cross_check=True,
+                        run=lambda i,row:dict(z=2*row['units']+int(fn(row['units']))))
+            root = self.root/str(n)
+            r = audit(self.spec,a,root)
+            self.assertIn(expected,r['counts'])
+            self.assertEqual(r['costs']['phases']['intervention'],17)
+            self.assertEqual(r,audit(self.spec,a,root,resume=True))
+            if expected=='CANDIDATE':
+                self.assertTrue(r['minimum']['signals'][0].startswith('isolated:'))
+                self.assertEqual(r['minimum']['reason'],'reproduced')
+            else:
+                self.assertIsNone(r['minimum'])
+                self.assertGreater(r['intervention']['uncertain_inputs'],0)
+            with self.assertRaises(ValueError):
+                audit(self.spec,self.adapter,root,resume=True)
+
+    def test_cross_check_with_missing_evidence(self):
+        from quality_engine.explore import Rejected
+        def run(i,x):
+            if x['units']==14:
+                raise Rejected()
+            return dict(z=2*x['units']+int(x['units']==11))
+        report = audit(self.spec,replace(self.adapter,run=run,cross_check=True),self.root)
+        info = report['intervention']['panels'][0]['outputs'][0]['corroboration']
+        self.assertEqual((info['status'],info['score']),('HOLD',None))
+        self.assertEqual(report['counts']['REJECTED'],1)
+        self.assertIsNone(report['minimum'])
+
+    def test_same_numeric_behavior_can_have_opposite_labels(self):
+        from examples.corroboration import experiment,labeled
+        rows = experiment(200)
+        step,interval = [r for r in rows if r['kind'] in ('step','interval')]
+        self.assertEqual(step['score'],interval['score'])
+        self.assertEqual([r['label'] for r in labeled([step,interval])],[False,True])

@@ -48,6 +48,7 @@ class Adapter:
     family: str = ''
     generation: int = 0
     numeric_axes: int = 0
+    cross_check: bool = False
 
 
 def engine_id():
@@ -84,6 +85,8 @@ def plan(request, adapter):
                 and sha256(c.change).hexdigest()!=c.source_sha,'invalid candidate')
         reserve = 4*len(c.cases)
         repair = dict(source=c.source_sha,change=sha256(c.change).hexdigest(),suite=c.suite_id)
+    require(type(adapter.cross_check) is bool and (not adapter.cross_check or adapter.numeric_axes),
+            'cross-check requires numeric interventions')
     probes = intervention.design(rows,adapter.numeric_axes)
     require(len(probes)==adapter.numeric_axes,'insufficient controlled integer inputs')
     maximum = len(probes)*len(intervention.OFFSETS)
@@ -100,6 +103,7 @@ def plan(request, adapter):
                 adapter=adapter.version,oracle=adapter.oracle_version,graph=graph,
                 design=[dict(index=b['index'],axes=list(b['changes'].items())) for b in designs],
                 budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
+                cross_check=adapter.cross_check,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records))
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
@@ -171,14 +175,16 @@ def _execute(adapter, spec, designs, log):
             log.phases['comparison'] += 1
     screened = len(observations)
     numeric = None
-    witnesses = {}
+    witnesses,uncertain = {},{}
     if spec['probes']:
         if any(row[4]=='unstable' for row in observations):
             numeric = dict(status='HOLD',reason='unstable',calls=0,panels=[])
         else:
             known = {(i,digest(rows[i])):pair for i,pair in enumerate(base)}
             known.update({(i,digest(x)):(s,y) for i,j,m,x,s,y,flags in observations})
-            numeric,extra,witnesses = intervention.collect(rows,spec['probes'],known,run)
+            numeric,extra,witnesses,uncertain = intervention.collect(
+                rows,spec['probes'],known,run,cross_check=spec['cross_check'])
+            numeric['uncertain_inputs'] = len(uncertain)
             for i,x,s,y,axis,offset in extra:
                 signals = (sorted(set(model.inspect(y)['alerts'])-prior[i]) if s=='ok'
                            else [] if s=='rejected' else [s])
@@ -192,7 +198,11 @@ def _execute(adapter, spec, designs, log):
         verdict = _judge(adapter,i,x,s,y)
         if flags and verdict=='UNASSESSED':
             verdict = 'CANDIDATE'
+        held = uncertain.get((i,digest(x)),[])
+        if held and verdict=='UNASSESSED':
+            verdict = 'HOLD'
         cases.append(dict(index=i,block=j,mask=m,status=s,verdict=verdict,signals=flags,
+                          held_signals=held,
                           input_id=digest(x),observation_id=digest([s,y])))
         priority = 3 if verdict=='FAIL' else (2 if linked else 1)
         if verdict in ('FAIL','CANDIDATE') and (target is None or priority>target[0]):
