@@ -39,10 +39,10 @@ def policy(key, observe, designs, d, calls, seed, products):
     if key == '11' or key.startswith('11-'):
         return allocate(*args,reclaim=key!='11-uniform',window=None if key=='11-lifetime' else 40,
                         coverage=key!='11-no-gain')
-    method = {'15-diverse':'projection','15':'projection','15-rare':'rare','15-sensitive':'sensitive',
+    method = {'15-hull':'projection','15-diverse':'projection','15':'projection','15-rare':'rare','15-sensitive':'sensitive',
               'no-focus':'sensitive'}.get(key,key)
     return sample(*args,method=method,reclaim=key.startswith('15'),focus=key!='no-focus',
-                  diversity=key=='15-diverse')
+                  diversity=key in ('15-diverse','15-hull'),hull=key=='15-hull')
 
 
 def labels(rep, n, d, mode, base):

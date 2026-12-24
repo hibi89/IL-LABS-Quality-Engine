@@ -60,3 +60,10 @@ class Screens(TestCase):
                       3,6,96,diversity=True)
         self.assertFalse(same['multiple'])
         self.assertEqual(sum(report['per_block']),96)
+
+    def test_hull_controls(self):
+        from quality_engine.sampling import contradictory
+        points = {3:('error:X',()), 6:('error:X',()), 2:('rejected',()), 0:('ok',())}
+        self.assertFalse(contradictory(points))
+        points[2] = ('ok',())
+        self.assertTrue(contradictory(points))
