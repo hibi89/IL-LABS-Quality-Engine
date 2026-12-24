@@ -8,6 +8,7 @@ from random import Random
 from .adaptive import adaptive, _patterns
 from .interactions import order, rotate
 from .neighbors import Neighborhood, SecondLook
+from .census import Census
 
 BASES = (2,3,5,7,11,13,17,19,23,29,31,37)
 METHODS = ('random','pairwise','rotation','unrotated','halton','orthogonal',
@@ -158,7 +159,7 @@ def _forecast(lengths, weights, capacity, width, available):
 
 def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
            followup=8, focus=True, diversity=False, hull=False, serial=False, batch=1,
-           lookahead=1, sweep=None, neighbors=None, contrast=None):
+           lookahead=1, sweep=None, neighbors=None, contrast=None, census=None):
     """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
     if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
             or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
@@ -180,6 +181,9 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     if contrast is not None and guard is None:
         raise ValueError('first-hit contrasts require the neighborhood policy')
     second = None if contrast is None else SecondLook(n, d, seed, contrast)
+    if census is not None and (sweep != 8 or neighbors != d or second is not None):
+        raise ValueError('census needs an exclusive full-neighborhood sweep of eight')
+    search = None if census is None else Census(n, d, budget, seed, census, proposals)
     limit = min(1 << d, max((budget+n-1)//n, 32))
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
     records = [{} for _ in range(n)]
@@ -194,6 +198,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
             return 1.5
         return followup
     def priority(i):
+        if search and search.pending and i == search.pending[0]:
+            return -2, i
         if second and second.pending and i == second.pending[0]:
             return -2, i
         if guard and i==guard.next_block():
@@ -247,6 +253,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
                 orders[j][k:] = front+tail
         if second:
             second.prepare(j, orders[j], k, guard)
+        elif search and search.pending:
+            search.prepare(j, orders[j], k)
         elif guard:
             guard.prepare(j,orders[j],k)
         m = orders[j][k]
@@ -267,6 +275,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
             rebalance = True
         if guard and guard.update(j,m,status,records,multiple,step+1):
             rebalance = True
+        if search and search.update(j, m, status, records, step+1, bool(guard.probes)):
+            rebalance = True
         if second and second.update(j, m, status, seen, step+1):
             rebalance = True
         if lookahead>1:
@@ -282,6 +292,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     extra = dict(decision=guard.summary()) if guard else {}
     if second:
         extra['decision'].update(second.summary())
+    if search:
+        extra['decision'].update(search.summary())
     return dict(trace=trace, hits=hits, per_block=list(map(len,records)), budget=budget,**extra,
                 first_errors=first, multiple=multiple, allocation={method:budget})
 
