@@ -77,3 +77,5 @@ QE20-005 · 폴더별 verify-run으로 현재 중단·완료 근거를 읽기 �
 QE19-002 · 6c14973 이후 사본을 확인할 때 기존 입력과 응답, 기존 오라클을 함께 대조한다. 이전 버전에서 관측된 검증 상태를 새 증거로 읽지 않는다.
 
 QE16-004 · Violations와 reproduce_limit 추가. 기존 bool 계약은 한 실패 기준이다. named candidate는 rule_id를 고정해야 한다. examples/rules.json으로 재개 시험.
+
+QE15-006·007 · 12행과 보수의 조합 설계 추가. 새 cyclic15 선택 가능. 순차 집중의 희소 분포 손실로 일반 승격 거부.

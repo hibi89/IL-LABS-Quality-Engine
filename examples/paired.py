@@ -41,6 +41,10 @@ def policy(key, observe, designs, d, calls, seed, products):
     if key in ('group4','group8','group-auto'):
         return sample(*args,diversity=True,hull=True,
                       batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])
+    if key in ('15-cyclic','15-switch','15-switch0','15-switch12','15-switch-cyclic'):
+        method = 'cyclic' if key.endswith('cyclic') else 'projection'
+        passes = {'15-cyclic':None,'15-switch0':0,'15-switch12':12}.get(key,1)
+        return sample(*args,method=method,diversity=True,hull=True,sweep=passes)
     if key=='15-serial':
         return sample(*args,serial=True)
     if key=='15-defer':
@@ -63,6 +67,13 @@ def labels(rep, n, d, mode, base):
     """Unreachable strata stay in the denominator, with feasibility reported."""
     rng = Random(807001+rep)
     faults = []
+    if mode=='sparse':
+        if n<5 or d<3:
+            raise ValueError('need five blocks and three axes')
+        for j in rng.sample(range(n),n//5):
+            mask = sum(1<<k for k in rng.sample(range(d),3))
+            faults.append((j,0,mask,rng.randrange(1<<d)&mask,1))
+        return faults
     for j in range(n):
         for ordinal in range(2 if mode in ('double','same') else 1):
             kind = (rep+j+ordinal)%4

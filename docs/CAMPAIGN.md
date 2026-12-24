@@ -134,3 +134,7 @@ run은 호출자가 작성한 로컬 함수다. 위반 규칙을 모두 명시�
     python -m quality_engine campaign --request examples/rules.json --out runs/rules --stop-after 27
     python -m quality_engine campaign --out runs/rules --resume
     python -m quality_engine verify-run runs/rules
+
+## 여러 축이 함께 바뀌는 입력
+
+cyclic15는 5~11개의 이진 축에서 12개 입력으로 모든 세 축 값의 조합을 포함하고, 최대 24개로 모든 네 축 조합을 포함하는 순서를 사용한다. 블록마다 이만큼 호출할 수 있을 때의 성질이다. 총예산을 나눠 쓰거나 입력이 거절되면 실제 실행 범위는 줄어든다. 통합 Adapter는 8축까지이며 더 높은 차원은 sampling.sample의 마스크 콜백으로만 연결한다. 2~4축과 12축은 기존 projection 순서를 사용한다. 실험 옵션 sweep은 집중 편향 때문에 일반 실행용 정책에 넣지 않았다.

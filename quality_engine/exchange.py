@@ -42,7 +42,7 @@ def advance(spec, folder, answer=None):
     """Issue one job at a time. Refuse stale, future, mismatched and duplicate replies."""
     root = Path(folder)
     require(type(spec) is dict and spec.get('adapter')=='file-v1','expected file-v1')
-    require(spec.get('policy') in ('legacy7','window11','projection15','diverse15','hull15','serial15','group15','round15'),
+    require(spec.get('policy') in ('legacy7','window11','projection15','diverse15','hull15','serial15','group15','round15','cyclic15'),
             'unsupported offline policy')
     require(not root.is_symlink(),'invalid exchange root')
     if answer is not None:
