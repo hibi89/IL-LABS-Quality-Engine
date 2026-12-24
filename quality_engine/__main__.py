@@ -135,11 +135,35 @@ def run(args):
     return bundle(report), summary(report), 0 if report["verdict"] == "PASS" else 1
 
 
+def campaign_cli(args,target):
+    from .campaign import audit
+    from .campaign_report import export
+    from .local_demo import fixture, request
+    from .sovia import options
+    if args.resume:
+        require(args.out is not None and args.request is None,'resume requires only the original output folder')
+        original = read(target/'plan.json')
+        config = original.get('request',{}) if isinstance(original,dict) else {}
+        require(type(config) is dict and all(k in config for k in ('seed','policy','budget')),
+                'invalid campaign plan')
+        spec = request(config['seed'],config['policy'],config['budget'])
+        require(spec==config,'only the registered local fixture can resume via CLI')
+    else:
+        spec = request(**options(read(args.request))) if args.request else request()
+    result = audit(spec,fixture(),target,resume=args.resume,stop_after=args.stop_after)
+    output = export(target,result)
+    print(f"{result['status']} | {result['costs']['calls']} calls | {output}")
+    if result['status']=='PAUSED':
+        return 3
+    return 1 if result['status']=='HOLD' else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m quality_engine")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in [("demo", "run synthetic regression and repair"),
+    for name, help_text in [("campaign", "run or resume the trusted offline audit example"),
+                            ("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
                             ("adaptive-demo", "run an offline feedback example"),
@@ -152,6 +176,10 @@ def main(argv=None):
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name == "campaign":
+            cmd.add_argument("--resume",action="store_true")
+            cmd.add_argument("--request",type=Path,help="SOVIA v1 local request")
+            cmd.add_argument("--stop-after",type=int,help="pause after N new calls")
         if name == "adaptive-demo":
             cmd.add_argument("--budget",type=int,default=None)
             cmd.add_argument("--seed",type=int,default=0)
@@ -181,6 +209,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     target = args.out or Path("runs") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     try:
+        if args.command == "campaign":
+            return campaign_cli(args,target)
         files, message, code = run(args)
         write_new(target, files)
         print(message)

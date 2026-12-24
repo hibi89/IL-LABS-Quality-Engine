@@ -1,0 +1,122 @@
+"""Offline, local-only campaign report. No external assets or executable payloads."""
+import csv
+from html import escape
+from io import StringIO
+from pathlib import Path
+
+from .contracts import pretty, require
+from .sovia import consume, result_message
+
+
+def _table(report):
+    output = StringIO()
+    writer = csv.writer(output,lineterminator='\n')
+    columns = ('index','block','mask','status','verdict','input_id','observation_id')
+    writer.writerow(columns)
+    for case in report.get('cases',[]):
+        writer.writerow([case[k] for k in columns])
+    return output.getvalue()
+
+
+def render(report):
+    def safe(value):
+        return escape(str(value))
+    costs = report['costs']
+    proof = report.get('repair') or {}
+    minimal = report.get('minimum') or {}
+    counts = report.get('counts',{})
+    def metric(title,value):
+        return f'<div><span>{safe(title)}</span><strong>{safe(value)}</strong></div>'
+    facts = ''.join([metric('사용 호출',f"{costs['calls']} / {costs['budget']}"),
+                     metric('명세 불일치',counts.get('FAIL',0)),
+                     metric('미확인 후보',counts.get('CANDIDATE',0)),
+                     metric('미탐색 조합',report.get('not_run','미산정'))])
+    names = {'training':'기준 입력','search':'탐색','stability':'안정성 확인',
+             'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증'}
+    phases = ''.join(f'<li>{safe(names.get(k,k))} <b>{v}</b></li>' for k,v in costs['phases'].items())
+    cases = ''.join(f"<tr><td>{c['block']}</td><td>{c['mask']}</td><td>{safe(c['status'])}</td>"
+                    f"<td>{safe(c['verdict'])}</td></tr>" for c in report.get('cases',[]))
+    explanation = {'PAUSED':'호출 사이에서 멈췄습니다. 같은 계획과 실행 폴더로 재개할 수 있습니다.',
+                   'HOLD':'원본 판정을 보류합니다. 사본의 수정 검증 결과는 아래에서 별도로 확인하세요.',
+                   'OBSERVED_PASS':'실행한 범위에서 명세가 일치했습니다. 전체 기능과 출시 여부는 별도 검토가 필요합니다.'}
+    changes = ', '.join(map(str,minimal.get('changes',[]))) or '미확인'
+    state = report['status']
+    heading = {'PAUSED':'일시 정지','HOLD':'판정 보류','OBSERVED_PASS':'관측 범위 통과'}[state]
+    proof_status = {'VERIFIED_CANDIDATE':'수정 전 실패, 수정 후 통과', 'HOLD':'추가 확인 필요'}.get(
+        proof.get('status'),'미실행')
+    scope = {'smallest_within_changes':'변경 항목 안에서 가장 작은 조합',
+             'one_deletion':'한 항목씩 빼면 재현되지 않음'}.get(minimal.get('minimality'),'미확인')
+    issues = [x for x in report.get('cases',[]) if x['verdict']!='PASS']
+    attention = ''.join(f"<li>블록 {x['block']} · 마스크 {x['mask']} <b>{safe(x['verdict'])}</b></li>"
+                        for x in issues[:6])
+    highlights = f'<ul>{attention}</ul>' if issues else ''
+    reasons = {'baseline_unavailable':'기준 입력을 실행할 수 없습니다.',
+               'unstable':'같은 입력에서 응답이 바뀌어 검증을 보류합니다.',
+               'failed_control':'대조 입력도 실패해 변경 원인을 좁힐 수 없습니다.',
+               'unlinked_candidate':'발견한 실패와 수정 검증 사례가 연결되지 않았습니다.'}
+    note = reasons.get(report.get('reason'),explanation[state])
+    return f'''<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>검증 기록 · {safe(report['run_id'])}</title>
+<style>
+:root{{color-scheme:light;--bg:#f4f6f9;--ink:#192a41;--soft:#425471;--sheet:white;--line:#c9d3e1;--accent:#00665f}}
+:root[data-dark]{{color-scheme:dark;--bg:#101724;--ink:#eef5ff;--soft:#b5c5d9;--sheet:#192537;--line:#46566b;--accent:#60e3d0}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);word-break:keep-all;font:16px/1.7 system-ui,sans-serif}}
+main{{max-width:980px;margin:auto;padding:clamp(14px,4vw,44px);overflow-wrap:anywhere}}
+header,nav{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}}
+nav{{color:var(--accent);font-size:14px;font-weight:700;letter-spacing:.08em}}
+button{{border:1px solid var(--line);color:var(--ink);background:var(--sheet);padding:10px 14px;border-radius:9px;cursor:pointer}}
+:focus-visible{{outline:3px solid var(--accent);outline-offset:3px}}
+h1{{font-size:24px;margin:24px 0 12px}}h2{{font-size:20px;margin:0 0 10px}}
+p,small,span{{color:var(--soft)}}small{{font-size:14px}}header b{{font-size:18px;color:var(--ink)}}
+section,article{{background:var(--sheet);padding:clamp(14px,3vw,26px);border:1px solid var(--line);border-radius:14px;margin:16px 0}}
+article{{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:18px}}
+strong{{display:block;font-size:24px}}ul{{display:flex;gap:12px 24px;flex-wrap:wrap;list-style:none;padding:0}}
+li b{{color:var(--accent)}}table{{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}}
+th,td{{border-bottom:1px solid var(--line);padding:10px 2px;font-variant-numeric:tabular-nums}}
+summary{{cursor:pointer;font-weight:700;padding:10px 0}}code{{color:var(--soft);font-size:14px}}
+@media print{{button{{display:none}}:root[data-dark]{{color-scheme:light;--sheet:white;--ink:black;--bg:white;--soft:#333;--accent:black}}}}
+</style></head><body><main>
+<nav>IL LABS / QUALITY ENGINE <button id="theme" type="button">밝기 전환</button></nav>
+<header><h1>{safe(report['run_id'])} 검증 기록</h1><b>{heading}</b></header>
+<small>{safe(report['revision'])} · {safe(report['policy'])}</small>
+<p>{note}</p><article>{facts}</article>
+<section><h2>재현과 수정 확인</h2>
+<p>재현 항목　{safe(changes)}<br>확인 범위　{scope}<br>
+사본 검증　{proof_status}</p>{highlights}
+<small>불일치 수는 관측 건수입니다. 같은 결함에서 여러 입력이 실패할 수 있습니다.</small></section>
+<section><h2>호출 내역</h2><ul>{phases}</ul>
+<p>어댑터 실행 {costs['callback_ns']/1e6:.2f} ms · 남은 호출 {costs['remaining']}회</p>
+<details open><summary>탐색 관측 {report.get('screened',0)}건</summary>
+<table><thead><tr><th>블록</th><th>마스크</th><th>응답</th><th>판정</th></tr></thead><tbody>{cases}</tbody></table></details></section>
+<section><h2>근거와 범위</h2><p>계획 <code>{safe(report['plan_id'])}</code></p>
+<p>관측 <code>{safe(report['evidence_id'])}</code></p>
+<small>로컬 자체 검증 · 독립 검수 미실행 · 원본 변경과 배포 승인 없음</small></section></main>
+<script>
+const root=document.documentElement,button=document.getElementById("theme");
+let dark=matchMedia("(prefers-color-scheme: dark)").matches;
+try{{const v=localStorage.getItem("qeDark");if(v!==null)dark=v==="1"}}catch{{}}
+function paint(){{root.toggleAttribute("data-dark",dark);button.setAttribute("aria-pressed",String(dark));button.textContent=dark?"밝게 보기":"어둡게 보기"}}
+button.onclick=()=>{{dark=!dark;paint();try{{localStorage.setItem("qeDark",dark?"1":"0")}}catch{{}}}};paint();
+</script></body></html>'''
+
+
+def export(folder, report):
+    message = result_message(report)
+    consume(message,plan_id=report['plan_id'])
+    files = {'report.json':pretty(report),'cases.csv':_table(report),'report.html':render(report),
+             'sovia.json':pretty(message)}
+    name = ('pause-'+str(report['costs']['calls']) if report['status']=='PAUSED' else 'final')
+    target = Path(folder)/name
+    target.mkdir(exist_ok=True)
+    require(not target.is_symlink(),'unsafe report directory')
+    for filename,content in files.items():
+        path = target/filename
+        binary = content.encode('utf8')
+        require(not path.is_symlink(),'unsafe report file')
+        if path.exists():
+            require(path.read_bytes()==binary,'existing evidence differs')
+        else:
+            with path.open('xb') as stream:
+                stream.write(binary)
+    return target

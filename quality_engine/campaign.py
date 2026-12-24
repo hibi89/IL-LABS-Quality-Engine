@@ -1,0 +1,244 @@
+"""Bounded functional audit. Adapters are supplied by trusted Python callers only."""
+from collections import Counter
+from copy import deepcopy
+from dataclasses import dataclass, field
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+from .adaptive import schedule, signature
+from .allocation import allocate
+from .causes import reduce_case
+from .contracts import canonical, digest, keys, label, require
+from .dependencies import analyze
+from .experience import select
+from .interactions import blocks, invoke, point
+from .journal import journal, Pause
+from .logic import LogicModel
+from .repair import verify, validate_suite
+from .sampling import sample
+from .sequential import sequential_screen
+
+POLICIES = ('legacy7','sequential10','window11','projection15','diverse15','hull15','transfer18')
+
+
+@dataclass(frozen=True)
+class Candidate:
+    path: Path
+    source_sha: str
+    change: bytes
+    cases: list
+    suite_id: str
+    runner: object
+
+
+@dataclass(frozen=True)
+class Adapter:
+    name: str
+    version: str
+    oracle_version: str
+    run: object
+    oracle: object = None
+    sources: dict = field(default_factory=dict)
+    provenance: tuple = ()
+    candidate: Candidate | None = None
+    profiles: tuple = ()
+    records: tuple = ()
+    family: str = ''
+    generation: int = 0
+
+
+def engine_id():
+    return digest({p.name:sha256(p.read_bytes()).hexdigest()
+                   for p in Path(__file__).parent.glob('*.py')})
+
+
+def plan(request, adapter):
+    keys(request,('schema','run_id','adapter','revision','policy','seed','dimension','count',
+                  'rows','clock','state','budget','screen'))
+    require(type(request['schema']) is int and request['schema']==1,'unsupported campaign')
+    for k in ('run_id','adapter','revision','state'):
+        label(request[k])
+    for k in ('budget','screen','seed','dimension','count','clock'):
+        require(type(request[k]) is int,'expected integer '+k)
+    require(request['adapter']==adapter.name and request['policy'] in POLICIES,'unknown adapter or policy')
+    require(callable(adapter.run) and (adapter.oracle is None or callable(adapter.oracle)),
+            'invalid local callback')
+    label(adapter.version)
+    label(adapter.oracle_version)
+    rows,d = request['rows'],request['dimension']
+    require(2<=d<=8 and 1<=request['count']<=500,'unsupported design')
+    designs = list(blocks(rows,request['count'],d,request['seed']))
+    require(designs and 1<=request['screen']<=min(8192,len(designs)*(1<<d)),
+            'invalid screening budget')
+    repair, reserve = None,0
+    c = adapter.candidate
+    if c is not None:
+        require(callable(c.runner) and adapter.oracle is not None,'candidate needs a trusted oracle')
+        require(c.suite_id==validate_suite(c.cases),'changed suite')
+        require(c.path.is_file() and not c.path.is_symlink() and c.path.stat().st_size<=2_000_000
+                and c.source_sha==sha256(c.path.read_bytes()).hexdigest(),'source mismatch')
+        require(type(c.change) is bytes and 0<len(c.change)<=2_000_000
+                and sha256(c.change).hexdigest()!=c.source_sha,'invalid candidate')
+        reserve = 4*len(c.cases)
+        repair = dict(source=c.source_sha,change=sha256(c.change).hexdigest(),suite=c.suite_id)
+    require(len(rows)+request['screen']+reserve+3<=request['budget']<=8192,
+            'reserve training, screening, reproduction and verification')
+    graph = analyze(adapter.sources,adapter.provenance) if adapter.sources else None
+    history = None
+    if request['policy']=='transfer18':
+        history = select(adapter.records,adapter.family,adapter.generation,designs)
+    if request['policy']=='sequential10':
+        from .selective import match
+        match(adapter.profiles,designs,d)
+    spec = dict(request=request,engine=engine_id(),python=list(sys.version_info[:3]),
+                adapter=adapter.version,oracle=adapter.oracle_version,graph=graph,
+                design=[dict(index=b['index'],axes=list(b['changes'].items())) for b in designs],
+                budget=request['budget'],reserve=reserve,repair=repair,transfer=history,
+                profiles=digest(adapter.profiles),memory=digest(adapter.records))
+    require(len(canonical(spec))<=8_000_000,'oversized plan')
+    return spec,designs
+
+
+def _policy(observe, designs, spec, adapter):
+    r = spec['request']
+    n,d,limit,seed = len(designs),r['dimension'],r['screen'],r['seed']
+    p = r['policy']
+    if p=='legacy7':
+        return schedule(observe,n,d,limit,seed)
+    if p=='sequential10':
+        return sequential_screen(observe,designs,d,limit,seed,adapter.profiles)
+    if p in ('window11','transfer18'):
+        return allocate(observe,n,d,limit,seed,bias=(spec['transfer'] or {}).get('bias'))
+    return sample(observe,n,d,limit,seed,diversity=p in ('diverse15','hull15'),hull=p=='hull15')
+
+
+def _judge(adapter, i, x, status, value):
+    if status=='rejected':
+        return 'REJECTED'
+    if status=='unstable':
+        return 'HOLD'
+    if status!='ok':
+        return 'CANDIDATE'
+    if adapter.oracle is None:
+        return 'UNASSESSED'
+    try:
+        result = adapter.oracle(i,deepcopy(x),deepcopy(value))
+        if result is True:
+            return 'PASS'
+        if result is False:
+            return 'FAIL'
+    except Exception:
+        pass
+    return 'HOLD'
+
+
+def _execute(adapter, spec, designs, log):
+    req = spec['request']
+    rows = req['rows']
+    def run(i,x,phase):
+        return log.call(phase,dict(index=i,input=x),lambda:invoke(adapter.run,i,x))
+    base = [run(i,x,'training') for i,x in enumerate(rows)]
+    if any(s!='ok' for s,y in base):
+        return dict(status='HOLD',reason='baseline_unavailable',cases=[],screened=0,
+                    baseline=[s for s,y in base],repair=None,minimum=None)
+    model = LogicModel(list({canonical(y):y for s,y in base}.values()))
+    prior = [set(model.inspect(y)['alerts']) for s,y in base]
+    observations = []
+    def observe(j,m):
+        b = designs[j]
+        i = b['index']
+        x = point(rows[i],b['changes'],m)
+        s,y = run(i,x,'stability' if m==0 else 'search')
+        if m==0 and (s!='ok' or canonical(y)!=canonical(base[i][1])):
+            s = 'unstable'
+        flags = (sorted(set(model.inspect(y)['alerts'])-prior[i]) if s=='ok'
+                 else [] if s=='rejected' else [s])
+        observations.append((i,j,m,x,s,y,flags))
+        return s,flags,signature(y)
+    result = _policy(observe,designs,spec,adapter)
+    pilot = result.get('decision',{}).get('pilot_calls',0)
+    if pilot:
+        # The pilot is a strict unique prefix already paid for by observe().
+        for _,_,m,*_ in observations[:pilot]:
+            phase = 'stability' if m==0 else 'search'
+            log.phases[phase] -= 1
+            log.phases['comparison'] += 1
+    # The evaluator is deliberately downstream of the last planner decision.
+    cases = []
+    target = None
+    for i,j,m,x,s,y,flags in observations:
+        verdict = _judge(adapter,i,x,s,y)
+        if flags and verdict=='UNASSESSED':
+            verdict = 'CANDIDATE'
+        cases.append(dict(index=i,block=j,mask=m,status=s,verdict=verdict,signals=flags,
+                          input_id=digest(x),observation_id=digest([s,y])))
+        if verdict in ('FAIL','CANDIDATE') and (target is None or
+                (target[0]!='FAIL' and verdict=='FAIL')):
+            target = verdict,i,x,s,flags
+    minimum = proof = None
+    reason = 'budget'
+    if target is not None and not any(x[4]=='unstable' for x in observations):
+        expected,i,x,status,flags = target
+        def check(row):
+            s,y = run(i,row,'reproduction')
+            if s=='rejected':
+                return None
+            if expected=='FAIL':
+                verdict = _judge(adapter,i,row,s,y)
+                return True if verdict=='FAIL' else False if verdict=='PASS' else None
+            if status!='ok':
+                return True if s==status else False if s=='ok' else None
+            if s!='ok':
+                return None
+            return set(flags).issubset(set(model.inspect(y)['alerts'])-prior[i])
+        minimum = reduce_case(check,rows[i],x,budget=spec['budget']-log.index-spec['reserve'],
+                              scope=dict(revision=req['revision'],state=req['state'],clock=req['clock'],
+                                         oracle=spec['oracle']),graph=spec['graph'])
+        reason = minimum['reason']
+        c = adapter.candidate
+        if c and reason=='reproduced' and expected=='FAIL':
+            triggers = {digest(case['input']) for case in c.cases if case['role']=='trigger'}
+            if not triggers.intersection((digest(x),digest(minimum['case']))):
+                reason = 'unlinked_candidate'
+            else:
+                def runner(path,data):
+                    def actual():
+                        try:
+                            value = c.runner(path,data)
+                            canonical(value)
+                            return ['ok',value]
+                        except Exception:
+                            return ['unavailable',None]
+                    state,y = log.call('verification',dict(source=sha256(path.read_bytes()).hexdigest(),
+                                                           input=data),actual)
+                    if state!='ok':
+                        raise ValueError('runner failed')
+                    return y
+                proof = verify(c.path,c.change,c.cases,runner,budget=spec['reserve'],
+                               source_sha=c.source_sha,suite_id=c.suite_id)
+    if any(x[4]=='unstable' for x in observations):
+        reason = 'unstable'
+    baseline = [_judge(adapter,i,rows[i],s,y) for i,(s,y) in enumerate(base)]
+    counts = dict(Counter(row['verdict'] for row in cases))
+    status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
+    return dict(status=status,reason=reason,cases=cases,counts=counts,screened=len(cases),
+                baseline=baseline,minimum=minimum,repair=proof,allocation=result['allocation'],
+                decision=result.get('decision'),per_block=result['per_block'],
+                not_run=len(designs)*(1<<req['dimension'])-len(cases))
+
+
+def audit(request, adapter, folder, *, resume=False, stop_after=None):
+    spec,designs = plan(deepcopy(request),adapter)
+    with journal(folder,spec,resume=resume,stop_after=stop_after) as log:
+        common = dict(schema=1,run_id=request['run_id'],plan_id=log.identity,
+                      revision=request['revision'],policy=request['policy'],graph=spec['graph'],
+                      transfer=spec['transfer'],release='NOT_AUTHORIZED',independent='NOT_RUN')
+        try:
+            result = _execute(adapter,spec,designs,log)
+        except Pause:
+            return dict(**common,status='PAUSED',reason='call_boundary',costs=log.costs(),
+                        evidence_id=log.tip)
+        result.update(common,costs=log.costs(),evidence_id=log.tip)
+        result['result_id'] = log.finish(result)
+        return result

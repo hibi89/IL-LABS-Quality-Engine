@@ -1,0 +1,146 @@
+"""Local replay journal. One writer, durable intent before each trusted callback."""
+from collections import Counter
+from contextlib import closing, contextmanager
+import json
+from pathlib import Path
+import sqlite3
+from time import perf_counter_ns, process_time_ns
+
+from .contracts import canonical, digest, require
+
+
+class Pause(BaseException):
+    """Cooperative stop between calls, outside target exception handlers."""
+
+
+class Diverged(BaseException):
+    """Never let a target exception wrapper turn replay divergence into a case failure."""
+
+
+def _decode(payload):
+    row = json.loads(payload)
+    require(canonical(row)==payload,'noncanonical journal')
+    return row
+
+
+class Journal:
+    def __init__(self, db, identity, limit, stop_after):
+        self.db = db
+        self.limit = limit
+        self.stop_after = stop_after
+        self.index = 0
+        self.new = 0
+        self.rows = []
+        self.size = 0
+        self.phases = Counter()
+        self.identity = identity
+        self.tip = identity
+        state, = db.execute('SELECT payload FROM header WHERE id=1').fetchone()
+        head = _decode(state)
+        require(head.pop("checksum")==digest(head),"corrupt journal header")
+        require(head['identity']==identity,'plan, version, adapter or oracle changed')
+        require(head['pending'] is None,'interrupted call with unknown outcome, start fresh')
+        for index,payload,checksum in db.execute('SELECT id,payload,checksum FROM calls ORDER BY id'):
+            self.size += len(payload)
+            require(self.size<=32_000_000,"oversized journal")
+            row = _decode(payload)
+            require(index==len(self.rows)+1 and checksum==digest([self.tip,index,row]),
+                    'corrupt call history')
+            self.rows.append(row)
+            self.phases[row['phase']] += 1
+            self.tip = checksum
+        require(head['count']==len(self.rows)<=limit and head['tip']==self.tip,'incomplete journal')
+        self.completed = head['completed']
+
+    def _header(self, pending=None, completed=None):
+        head = dict(identity=self.identity,tip=self.tip,count=len(self.rows),
+                    pending=pending,completed=completed)
+        head['checksum'] = digest(head)
+        self.db.execute('UPDATE header SET payload=? WHERE id=1',(canonical(head),))
+
+    def call(self, phase, request, callback):
+        """Callback returns JSON. Re-walk exact paid prefix before invoking new work."""
+        key = digest([phase,request])
+        if self.index<len(self.rows):
+            row = self.rows[self.index]
+            if row['phase']!=phase or row['key']!=key:
+                raise Diverged('call sequence changed')
+            self.index += 1
+            return _decode(canonical(row['response']))
+        if self.completed or self.index>=self.limit:
+            raise Diverged('unexpected call or budget exceeded')
+        if self.stop_after is not None and self.new>=self.stop_after:
+            raise Pause()
+        with self.db:
+            self._header(pending=key)
+        start,cpu = perf_counter_ns(),process_time_ns()
+        response = callback()
+        row = dict(phase=phase,key=key,request=request,response=response,
+                   wall_ns=perf_counter_ns()-start,cpu_ns=process_time_ns()-cpu)
+        payload = canonical(row)
+        self.size += len(payload)
+        if len(payload)>1_000_000 or self.size>32_000_000:
+            raise Diverged('oversized callback result')
+        stored = _decode(payload)
+        self.index += 1
+        self.new += 1
+        self.rows.append(stored)
+        self.phases[phase] += 1
+        self.tip = digest([self.tip,self.index,stored])
+        with self.db:
+            self.db.execute('INSERT INTO calls VALUES(?,?,?)',(self.index,payload,self.tip))
+            self._header()
+        return _decode(canonical(stored['response']))
+
+    def finish(self, result):
+        require(self.index==len(self.rows),'unconsumed prior observations')
+        marker = digest([self.tip,result])
+        if self.completed:
+            require(self.completed==marker,'result changed on replay')
+        else:
+            with self.db:
+                self._header(completed=marker)
+        return marker
+
+    def costs(self):
+        return dict(calls=len(self.rows),phases=dict(self.phases),budget=self.limit,
+                    remaining=self.limit-len(self.rows),
+                    callback_ns=sum(x['wall_ns'] for x in self.rows),
+                    callback_cpu_ns=sum(x['cpu_ns'] for x in self.rows))
+
+
+@contextmanager
+def journal(folder, plan, *, resume=False, stop_after=None):
+    require(stop_after is None or type(stop_after) is int and stop_after>=0,'invalid pause interval')
+    root = Path(folder)
+    if not resume:
+        root.mkdir(parents=True,exist_ok=False)
+    require(root.is_dir() and not root.is_symlink(),'invalid run folder')
+    path, lock = root/'observations.sqlite', root/'writer.sqlite'
+    for file in (path,lock):
+        require(not file.is_symlink() and (file.is_file() if resume else not file.exists()),
+                'missing or unsafe journal')
+    identity = digest(plan)
+    def connect(file):
+        uri = file.resolve().as_uri()+('?mode=rw' if resume else '?mode=rwc')
+        db = sqlite3.connect(uri,uri=True,timeout=0)
+        db.execute('PRAGMA trusted_schema=OFF')
+        return closing(db)
+    try:
+        with connect(lock) as owner:
+            owner.execute('BEGIN EXCLUSIVE')
+            with connect(path) as db:
+                db.execute('PRAGMA synchronous=FULL')
+                if not resume:
+                    with db:
+                        db.execute('CREATE TABLE header(id INTEGER PRIMARY KEY,payload BLOB)')
+                        db.execute('CREATE TABLE calls(id INTEGER PRIMARY KEY,payload BLOB,checksum TEXT)')
+                        head = dict(identity=identity,tip=identity,count=0,pending=None,completed=None)
+                        head['checksum'] = digest(head)
+                        db.execute('INSERT INTO header VALUES(1,?)',(canonical(head),))
+                    with (root/'plan.json').open('xb') as f:
+                        f.write(canonical(plan))
+                require((root/'plan.json').read_bytes()==canonical(plan),'plan mismatch')
+                yield Journal(db,identity,plan['budget'],stop_after)
+    except (sqlite3.Error,KeyError,TypeError,Diverged) as exc:
+        raise ValueError('invalid, busy or divergent journal') from exc

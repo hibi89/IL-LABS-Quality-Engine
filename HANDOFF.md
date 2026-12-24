@@ -64,3 +64,4 @@ dependencies.analyze → impact, relations.probe → infer, scenarios.exercise �
 
 QE16~18 · reduce_case는 단일한 실패 판별자를 새 상태에서 실행한다. 작은 변경은 부분집합 크기 순서, 큰 변경은 삭제 단위만 확인한다. calibration은 별도 라벨, experience는 대상 제품 계보 ID 단위로 제외한다. 스냅샷에 원본 필드가 남지 않는지 검사하며 지문 자체의 추측 가능성은 남는다.
 QE19 verify는 고정된 외부 사례와 원본 파일 SHA를 대조한다. 경계 연산자 제안은 개발자의 검토 대상이다. 사본 실행은 보안 격리 환경이 아니다.
+campaign.audit와 CLI campaign가 동일 경로를 쓴다. plan과 로컬 SQLite 파일을 함께 보존한다. 불명확한 실행은 재시작 보류. 진입점은 docs/CAMPAIGN.md 참조.
