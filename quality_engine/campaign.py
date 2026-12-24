@@ -210,7 +210,7 @@ def _execute(adapter, spec, designs, log):
                           input_id=digest(x),observation_id=digest([s,y])))
         priority = 3 if verdict=='FAIL' else (2 if linked else 1)
         if verdict in ('FAIL','CANDIDATE') and (target is None or priority>target[0]):
-            target = priority,verdict,i,x,s,flags,linked
+            target = priority,verdict,i,x,s,flags,linked,digest(y)
     minimum = proof = None
     reason = 'budget'
     if sequences:
@@ -224,14 +224,18 @@ def _execute(adapter, spec, designs, log):
                               observation_id=item['evidence']))
     if target is not None and not any(x[4]=='unstable' for x in observations) and not (
             sequences and sequences['stop']):
-        _,expected,i,x,status,flags,linked = target
+        _,expected,i,x,status,flags,linked,observed = target
+        confirmed = {digest(x):observed}
         def check(row):
             s,y = run(i,row,'reproduction')
             if s=='rejected':
                 return None
             if expected=='FAIL':
                 verdict = _judge(adapter,i,row,s,y)
-                return True if verdict=='FAIL' else False if verdict=='PASS' else None
+                if verdict=='FAIL':
+                    previous = confirmed.setdefault(digest(row),digest(y))
+                    return True if previous==digest(y) else None
+                return False if verdict=='PASS' else None
             if status!='ok':
                 return True if s==status else False if s=='ok' else None
             if s!='ok':
@@ -248,9 +252,13 @@ def _execute(adapter, spec, designs, log):
         c = adapter.candidate
         if c and reason=='reproduced' and expected=='FAIL':
             triggers = {digest(case['input']) for case in c.cases if case['role']=='trigger'}
-            if not triggers.intersection((digest(x),digest(minimum['case']))):
+            matched = triggers.intersection((digest(x),digest(minimum['case'])))
+            if not matched:
                 reason = 'unlinked_candidate'
             else:
+                # A suite can fail for an unrelated reason or accept the wrong fix.
+                # Bind its trigger to the observed failure and the original oracle.
+                checks = []
                 def runner(path,data):
                     before = sha256(path.read_bytes()).hexdigest()
                     def actual():
@@ -267,10 +275,25 @@ def _execute(adapter, spec, designs, log):
                         raise CopyChanged()
                     if state!='ok':
                         raise ValueError('runner failed')
+                    key = digest(data)
+                    if key in matched:
+                        original = before==c.source_sha
+                        same = digest(y)==confirmed[key] if original else None
+                        verdict = _judge(adapter,i,data,'ok',y)
+                        valid = (same and verdict=='FAIL') if original else verdict=='PASS'
+                        checks.append(dict(input_id=key,original=original,
+                                           matches_observation=same,verdict=verdict,valid=valid))
                     return y
                 proof = verify(c.path,c.change,c.cases,runner,budget=spec['reserve'],
                                source_sha=c.source_sha,suite_id=c.suite_id)
                 proof['impact'] = spec['repair']['impact']
+                covered = Counter((row['input_id'],row['original']) for row in checks)
+                aligned = (all(row['valid'] for row in checks) and
+                           all(covered[key,side]>=2 for key in matched for side in (False,True)))
+                proof['link'] = dict(verified=aligned,checks=checks)
+                if not aligned:
+                    proof['status'] = 'HOLD'
+                    reason = 'inconsistent_candidate'
     if any(x[4]=='unstable' for x in observations):
         reason = 'unstable'
     if sequences and sequences['stop']:

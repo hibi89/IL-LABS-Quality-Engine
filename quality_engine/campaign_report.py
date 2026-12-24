@@ -61,6 +61,7 @@ def render(report):
                'restore_failed':'초기 상태 복원에 실패해 추가 시험을 중단했습니다.',
                'unstable_trace':'같은 순서로 다시 실행한 결과가 달라졌습니다.',
                'failed_control':'대조 입력도 실패해 변경 원인을 좁힐 수 없습니다.',
+               'inconsistent_candidate':'사본 응답과 원래 불일치의 연결을 확인하지 못했습니다.',
                'unlinked_candidate':'발견한 실패와 수정 검증 사례가 연결되지 않았습니다.'}
     change = proof.get('impact') or {}
     impact_note = ''
