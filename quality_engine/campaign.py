@@ -13,7 +13,7 @@ from .contracts import canonical, digest, keys, label, require
 from .dependencies import analyze, candidate_impact
 from .experience import select
 from .interactions import blocks, invoke, point
-from . import advisory,intervention,timeline
+from . import advisory,equivalence,intervention,timeline
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
@@ -77,6 +77,7 @@ class Adapter:
     workflow: timeline.Timeline | None = None
     reproduce_limit: int = 1
     review: advisory.Review | None = None
+    pairs: equivalence.Equivalence | None = None
 
 
 def engine_id():
@@ -123,7 +124,9 @@ def plan(request, adapter):
     probes = intervention.design(rows,adapter.numeric_axes)
     require(len(probes)==adapter.numeric_axes,'insufficient controlled integer inputs')
     order = timeline.describe(adapter.workflow)
-    maximum = len(probes)*len(intervention.OFFSETS)+(order['reserve'] if order else 0)
+    pairs = equivalence.describe(adapter.pairs,rows)
+    maximum = (len(probes)*len(intervention.OFFSETS)+(order['reserve'] if order else 0)+
+               (pairs['reserve'] if pairs else 0))
     require(len(rows)+request['screen']+maximum+reserve+3<=request['budget']<=8192,
             'reserve training, screening, reproduction and verification')
     graph = analyze(adapter.sources,adapter.provenance) if adapter.sources else None
@@ -141,7 +144,7 @@ def plan(request, adapter):
                 budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
                 cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records),
-                review=advisory.describe(adapter.review))
+                review=advisory.describe(adapter.review),pairs=pairs)
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
 
@@ -321,6 +324,7 @@ def _execute(adapter, spec, designs, log):
                 observations.append((i,None,None,x,s,y,signals))
     # The evaluator is deliberately downstream of the last planner decision.
     sequences = timeline.exercise(adapter.workflow,spec,log) if spec['timeline'] else None
+    paired = equivalence.inspect(spec['pairs'],designs,observations,req['seed'])
     review = advisory.review(adapter.review,spec['review'],observations)
     cases = []
     failures = {}
@@ -357,6 +361,8 @@ def _execute(adapter, spec, designs, log):
                               observation_id=item['evidence']))
     attempts = []
     attempted = set()
+    if not any(x[4]=='unstable' for x in observations) and not (sequences and sequences['stop']):
+        equivalence.reproduce(paired,spec['pairs'],spec,designs,observations,run)
     if (failures or possible) and not any(x[4]=='unstable' for x in observations) and not (
             sequences and sequences['stop']):
         targets = list(failures.values()) if failures else [possible]
@@ -391,7 +397,13 @@ def _execute(adapter, spec, designs, log):
     baseline = [_assess(adapter,i,rows[i],s,y)[0] for i,(s,y) in enumerate(base)]
     counts = dict(Counter(row['verdict'] for row in cases))
     status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
+    if paired:
+        if paired['declared'] in ('FAIL','HOLD'):
+            status = 'HOLD'
+        if (paired['reproduction'] or {}).get('reason')=='unstable':
+            status,reason = 'HOLD','unstable'
     return dict(status=status,reason=reason,cases=cases,counts=counts,screened=screened,intervention=numeric,
+                pairs=paired,
                 baseline=baseline,minimum=minimum,additional_minima=attempts[1:],rule_coverage=coverage,
                 repair=proof,allocation=result['allocation'],review=review,
                 timeline=sequences,

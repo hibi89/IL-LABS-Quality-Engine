@@ -108,3 +108,7 @@ if __name__=='__main__':
         name = 'QE15-%03d'%n
         print(name,*verify(ROOT/name,n),flush=True)
     print('QE16-004',*check_rules(ROOT/'QE16-004'))
+    from .equivalent import summary
+    directory = ROOT/'QE13-004'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE13-004',len(measurements),match(directory/'summary.csv',summary(measurements)))

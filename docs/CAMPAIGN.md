@@ -40,10 +40,10 @@ result = audit(request, adapter, "runs/adder")
 print(result["status"], result["costs"])
 ```
 
-실제 연결에서는 신뢰하는 로컬 함수만 사용합니다. index는 기준 행 번호입니다. 입력은 같은 필드의 단순값 객체, 응답은 JSON 객체입니다. 명시적 거절은 explore.Rejected로 분리합니다. 구조 검증용 코드와 기대값은 탐색기에 주지 않습니다. 외부 판정기가 True, False, None을 돌려주면 각각 일치, 불일치, 보류입니다. 예외는 확인 전까지 후보입니다. 한 판정기는 한 종류의 실패만 구별하도록 범위를 좁히세요. 명세 없이 업무 의도를 확정하지 않습니다.
+실제 연결에서는 신뢰하는 로컬 함수만 사용합니다. index는 기준 행 번호입니다. 입력은 같은 필드의 단순값 객체, 응답은 JSON 객체입니다. 명시적 거절은 explore.Rejected로 분리합니다. 구조 검증용 코드와 기대값은 탐색기에 주지 않습니다. 외부 판정기가 True, False, None을 돌려주면 각각 일치, 불일치, 보류입니다. 예외는 확인 전까지 후보입니다. 여러 규칙을 한꺼번에 검사하려면 아래 Violations 사용법을 확인하세요. 명세 없이 업무 의도를 확정하지 않습니다.
 
-- plan()은 어댑터 호출 전 축·정책·예산을 계산합니다. screen은 마스크 0의 별도 안정성 확인을 포함하는 탐색 호출 수입니다. 총예산은 최대 8192회입니다. 기준 행 수와 screen 외에 재현용 3회 이상, 수정 검증 시 고정 사례 수의 네 배를 남겨야 합니다. 가장 먼저 발견한 명세 불일치를 우선해 한 원인을 축소합니다.
-- policy는 legacy7, sequential10, window11, projection15, diverse15, hull15, transfer18 중 하나입니다. 10에는 기존 profiles, 18에는 계보 단위 family와 버전별 records가 필요합니다. 새 제품의 이력과 파생 이력은 학습에서 제외합니다. 전이 사용 시 약한 입력 유사도와 음의 전이에 주의하세요. 큰 설계는 sampling.sample의 마스크 콜백으로 12축까지, 통합 자동 축 선정은 2~8축입니다.
+- plan()은 어댑터 호출 전 축·정책·예산을 계산합니다. screen은 마스크 0의 별도 안정성 확인을 포함하는 탐색 호출 수입니다. 총예산은 최대 8192회입니다. 기준 행 수와 screen 외에 재현용 3회 이상, 수정 검증 시 고정 사례 수의 네 배를 남겨야 합니다. 기본값에서는 가장 먼저 발견한 명세 불일치 한 가지를 축소합니다. 추가 시험에 필요한 예약 비용을 따로 포함하세요.
+- policy는 legacy7, sequential10, window11, projection15, diverse15, hull15, serial15, group15, round15, cyclic15, neighbor15, transfer18 중 하나입니다. 10에는 기존 profiles, 18에는 계보 단위 family와 버전별 records가 필요합니다. 새 제품의 이력과 파생 이력은 학습에서 제외합니다. 전이 사용 시 약한 입력 유사도와 음의 전이에 주의하세요. 큰 설계는 sampling.sample의 마스크 콜백으로 12축까지, 통합 자동 축 선정은 2~8축입니다.
 - sources에는 검토 가능한 모듈명과 코드 문자열, provenance에는 읽기·쓰기·호출 기록을 줍니다. 분석기는 파싱만 수행합니다. 동적 호출과 외부 의존은 미확정입니다. 후보 코드를 시험할 때는 Candidate에 검토한 파일·수정본·고정 시험과 별도 runner를 넘깁니다. 자세한 연결은 quality_engine/local_demo.py를 참고하세요.
 - SQLite와 plan.json에는 실제 입력·원문·관측이 남을 수 있습니다. 접근이 제한된 로컬 폴더에만 보관하고 공개 저장소에 넣지 마세요. 모델 요약에는 원본을 보관하지 않습니다. 지문을 익명화나 인증으로 간주하지 마세요. 엔진은 OS 격리, 외부 부작용 차단, 실행 시간 제한을 제공하지 않습니다. 상태·시계·초기화·정리와 실제 격리는 어댑터 책임입니다.
 - 상태가 바뀌는 시험은 scenarios.exercise에서 별도 상태 인스턴스와 제어 시계를 씁니다. relations.infer의 교차 표본, calibration.evaluate의 독립 라벨은 별도의 실험 API입니다. 생성한 가설은 단독으로 자동 차단에 사용하지 않습니다.
@@ -166,3 +166,28 @@ training과 controls는 id, score, label의 목록이다. label은 결함 여부
 점수 함수에는 관측 출력의 사본만 들어간다. 별도의 제품 호출과 외부 부작용이 없는 결정적인 함수여야 한다. 일치하는 판본의 재생에서도 다시 계산된다. 입력 탐색과 수치 개입이 끝난 뒤 외부 명세를 채점하기 전에 계산하고 점수로 판정·탐색·재현 대상을 변경하지 않는다. report.json의 review.estimates 순서는 cases의 입력 관측 순서다. 시간 시나리오 및 초기 학습·재현용 호출은 포함하지 않는다. comparison은 명세로 판정한 PASS·FAIL만 대조한다. 그 밖의 입력은 unlabeled다. 보류와 누락은 제외된 분모를 확인한다.
 
 분포 차이는 점수 구간 질량의 총변동 거리다. 0.25 초과 또는 표본 부족 등으로 보류될 수 있다. 라벨 관계가 뒤집혀도 점수 분포는 같을 수 있다. 합성 예제의 결과는 실제 일반화나 독립 수용을 나타내지 않는다. 자세한 가정은 [점수 대조 기준](RISK.md)에서 확인한다.
+
+## 정답 없이도 두 출력을 직접 비교할 수 있는 경우
+
+한 묶음의 순서만 뒤집었을 때 합계가 바뀌는 예제입니다. 두 실행은 입력 순서와 개별 관측이 같습니다. 첫 실행에서는 엔진이 규칙을 추정합니다. 두 번째 실행에서는 순서가 합계에 영향을 주면 안 된다고 명시합니다.
+
+    python -m quality_engine campaign --request examples/pair.json --out runs/pair --stop-after 66
+    python -m quality_engine campaign --out runs/pair --resume
+    python -m quality_engine verify-run runs/pair
+    python -m quality_engine campaign --request examples/declared.json --out runs/declared
+
+기준 1회, 탐색 64회 뒤 첫 재현 쌍의 첫 입력에서 멈춥니다. 재개하면 두 번째 입력부터 실제 호출합니다. 둘 다 총 75회입니다. a와 c를 켰을 때 순서를 바꾸면 두 출력이 달라집니다. 개별 정답표가 없으므로 64개 관측의 판정은 UNASSESSED이고 전체는 HOLD입니다. pairs에는 추정 CANDIDATE 또는 명시한 관계의 FAIL이 따로 기록됩니다. 자체적으로 어느 쪽이 틀렸는지는 판정하지 않습니다.
+
+    from quality_engine.equivalence import Equivalence
+    from quality_engine.campaign import Adapter
+
+    def totals(i, row):
+        x = [n for n in (1, 2) if row[str(n)]]
+        return {"total": sum(reversed(x) if row["backward"] else x)}
+
+    relation = Equivalence(("backward",), infer=False, reserve=12)
+    adapter = Adapter("sum", "sum1", "order1", totals, pairs=relation)
+
+`declared`는 같은 행에서 **그 입력 하나만 바꿔도 전체 응답이 정확히 같아야 하는** 필드명 튜플입니다. 비교 필드의 수는 최대 8개입니다. 순서가 의미를 가진 배열이나 시간 표식이 들어가는 응답에는 적합하지 않습니다. 정확한 관계가 없으면 `Equivalence(infer=True, reserve=12)`로 관측에서만 추정합니다. 기본적으로 이 분석은 꺼져 있습니다.
+
+동등성 대조는 조합 관측을 재사용합니다. 시간 순서 및 별도 정수 개입은 제외합니다. reserve는 첫 반례의 공통 문맥을 줄일 때 쓸 호출 상한입니다. 0이면 재현하지 않습니다. 양수이면 6~512의 짝수입니다. 명시한 관계의 반례를 추정 반례보다 먼저 확인합니다. 짝이 없는 입력, 거절된 쌍, 보류, 비교한 쌍의 수는 report.json의 pairs.panels에 있습니다. 관계를 선언했는데 비교할 수 없거나 차이가 있으면 개별 판정이 모두 PASS여도 전체는 HOLD입니다. 한 쌍이 맞더라도 시험하지 않은 전체 문맥에 대한 보증은 없습니다.

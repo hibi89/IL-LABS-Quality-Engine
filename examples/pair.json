@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "pair-inferred",
+    "seed": 812,
+    "budget": 96,
+    "policy": "legacy7"
+  },
+  "checksum": "04008c3ac5f3aadb8385608decf028a787084145456b406f29f73e18ad29436d"
+}

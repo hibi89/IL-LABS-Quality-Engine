@@ -41,6 +41,20 @@ def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
+    if name in ('pair-declared','pair-inferred'):
+        from .equivalence import Equivalence
+        spec = request(seed,policy,budget) | dict(adapter=name,run_id='pair-demo',dimension=6,
+            count=1,rows=[dict.fromkeys([*'abcde','reverse'],False)],screen=64)
+        def total(i,row):
+            items = [1<<k for k,key in enumerate('abcde') if row[key]]
+            if row['reverse']:
+                items.reverse()
+            # Synthetic order-dependent error. No value labels are sent to the planner.
+            return {'receipt':{'total':sum(items)+int(items==[4,1])}}
+        known = name=='pair-declared'
+        checks = Equivalence(('reverse',) if known else (),infer=not known,reserve=24)
+        return spec,Adapter(name,'order-v1','permutation-v1' if known else 'unspecified',
+                            total,pairs=checks)
     if name=='review-study':
         from .review_fixture import example
         return example(seed,policy,budget)

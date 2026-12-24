@@ -28,13 +28,13 @@ def render(report):
     def metric(title,value):
         return f'<div><span>{safe(title)}</span><strong>{safe(value)}</strong></div>'
     facts = ''.join([metric('사용 호출',f"{costs['calls']} / {costs['budget']}"),
-                     metric('명세 불일치',counts.get('FAIL',0)),
+                     metric('개별 불일치' if report.get('pairs') else '명세 불일치',counts.get('FAIL',0)),
                      metric('미확인 후보',counts.get('CANDIDATE',0)),
                      metric('미탐색 조합',report.get('not_run','미산정'))])
     names = {'training':'기준 입력','search':'탐색','stability':'안정성 확인',
              'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증',
              'intervention':'수치 개입','timeline':'순서 시험','timeline_replay':'순서 재현',
-             'timeline_reduce':'순서 축소'}
+             'timeline_reduce':'순서 축소','pair_reproduction':'입력 쌍 재현'}
     phases = ''.join(f'<li>{safe(names.get(k,k))} <b>{v}</b></li>' for k,v in costs['phases'].items())
     def location(c):
         if 'scenario' in c:
@@ -122,6 +122,27 @@ def render(report):
                    f'불일치 {counter}개 · 복원 확인 {recovery}개 · 미실행 {skipped}개</p>'
                    f'<p>최초 실패 순서　{state_text}</p>'
                    '<small>제어된 시계로 실행한 순서입니다. 실제 동시성은 별도 검증이 필요합니다.</small></section>')
+    paired = report.get('pairs')
+    if paired:
+        target = paired['first']
+        proof_pair = paired.get('reproduction')
+        desc = {'FAIL':'불일치','CONSISTENT':'관측 범위 일치','HOLD':'판정 보류',
+                'NOT_REQUESTED':'선언 없음'}[paired['declared']]
+        pairing = (f"명시된 동등성　{desc}<br>비교한 입력 쌍 {paired['compared']}개 · "
+                   f"추정 반례가 있는 축 {paired['candidates']}개")
+        if target:
+            source = '명시한 관계' if target['source']=='declared' else '추정한 관계'
+            pairing += (f"<br>첫 비교　{source} · 블록 {target['block']} · {safe(target['field'])} "
+                        f"· 마스크 {target['masks'][0]} 및 {target['masks'][1]}")
+            if proof_pair and proof_pair['reason']=='reproduced':
+                fields = ', '.join(map(str,proof_pair['changes'])) or '기준 입력'
+                size = '최소 변경' if proof_pair['minimality']=='smallest_within_changes' else '확인한 변경'
+                pairing += f"<br>재현한 공통 문맥의 {size}　{safe(fields)}"
+            else:
+                pairing += '<br>두 출력의 차이를 다시 확인하지 못했습니다.'
+        detail += ('<section><h2>입력 쌍의 출력 대조</h2><p>'+pairing+'</p>'
+                   '<small>같은 입력이 여러 비교에 쓰일 수 있습니다. 차이만으로 틀린 쪽을 알 수 없습니다. '
+                   '추정한 관계는 업무 명세와 구분합니다.</small></section>')
     review = report.get('review')
     if review:
         def percent(x):
