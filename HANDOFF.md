@@ -75,3 +75,5 @@ QE14-002 · docs/CAMPAIGN.md의 timeline.json과 fixed.json은 같은 시나리�
 QE20-005 · 폴더별 verify-run으로 현재 중단·완료 근거를 읽기 전용 검증한다. 과거 폴더는 그 엔진과 바이트가 동일한 작업 사본이 필요하다. 새 요청에 기존 실행 폴더를 재사용하지 않는다.
 
 QE19-002 · 6c14973 이후 사본을 확인할 때 기존 입력과 응답, 기존 오라클을 함께 대조한다. 이전 버전에서 관측된 검증 상태를 새 증거로 읽지 않는다.
+
+QE16-004 · Violations와 reproduce_limit 추가. 기존 bool 계약은 한 실패 기준이다. named candidate는 rule_id를 고정해야 한다. examples/rules.json으로 재개 시험.

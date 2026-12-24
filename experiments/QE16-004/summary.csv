@@ -1,0 +1,4 @@
+method,n,mean_calls,max_calls,delta,half95,ab,c,joint,missed_ab,confirmed
+boolean,150,21.98,24,0,0.0,29,121,28,28,150
+one,150,23.9,25,1.92,0.2334,150,0,28,0,150
+both,150,28.74,31,6.76,0.1775,150,150,28,0,300

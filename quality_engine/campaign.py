@@ -31,6 +31,31 @@ class Candidate:
     cases: list
     suite_id: str
     runner: object
+    rule_id: str | None = None
+
+
+@dataclass(frozen=True,init=False)
+class Violations:
+    """The complete set of failed rule IDs for one observed output."""
+    ids: tuple
+
+    def __init__(self,*ids):
+        require(1<=len(ids)<=16,'return 1..16 violations or a passing verdict')
+        codes = tuple(sorted(label(code) for code in ids))
+        require(len(codes)==len(set(codes)),'duplicate rule')
+        object.__setattr__(self,'ids',codes)
+
+
+@dataclass(frozen=True)
+class _Finding:
+    verdict: str
+    index: int
+    data: dict
+    status: str
+    signals: list
+    witnesses: dict
+    output_id: str
+    rule: str | None
 
 
 @dataclass(frozen=True)
@@ -50,6 +75,7 @@ class Adapter:
     numeric_axes: int = 0
     cross_check: bool = False
     workflow: timeline.Timeline | None = None
+    reproduce_limit: int = 1
 
 
 def engine_id():
@@ -75,6 +101,8 @@ def plan(request, adapter):
     designs = list(blocks(rows,request['count'],d,request['seed']))
     require(designs and 1<=request['screen']<=min(8192,len(designs)*(1<<d)),
             'invalid screening budget')
+    require(type(adapter.reproduce_limit) is int and 1<=adapter.reproduce_limit<=16,
+            'reproduce 1..16 rules')
     repair, reserve = None,0
     c = adapter.candidate
     if c is not None:
@@ -85,7 +113,10 @@ def plan(request, adapter):
         require(type(c.change) is bytes and 0<len(c.change)<=2_000_000
                 and sha256(c.change).hexdigest()!=c.source_sha,'invalid candidate')
         reserve = 4*len(c.cases)
-        repair = dict(source=c.source_sha,change=sha256(c.change).hexdigest(),suite=c.suite_id)
+        if c.rule_id is not None:
+            label(c.rule_id)
+        repair = dict(source=c.source_sha,change=sha256(c.change).hexdigest(),
+                      suite=c.suite_id,rule_id=c.rule_id)
     require(type(adapter.cross_check) is bool and (not adapter.cross_check or adapter.numeric_axes),
             'cross-check requires numeric interventions')
     probes = intervention.design(rows,adapter.numeric_axes)
@@ -107,7 +138,7 @@ def plan(request, adapter):
                 adapter=adapter.version,oracle=adapter.oracle_version,graph=graph,
                 design=[dict(index=b['index'],axes=list(b['changes'].items())) for b in designs],
                 budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
-                cross_check=adapter.cross_check,timeline=order,
+                cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records))
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
@@ -132,24 +163,114 @@ def _policy(observe, designs, spec, adapter):
                   hull=p=='hull15',serial=p=='serial15')
 
 
-def _judge(adapter, i, x, status, value):
+def _assess(adapter, i, x, status, value):
     if status=='rejected':
-        return 'REJECTED'
+        return 'REJECTED',()
     if status=='unstable':
-        return 'HOLD'
+        return 'HOLD',()
     if status!='ok':
-        return 'CANDIDATE'
+        return 'CANDIDATE',()
     if adapter.oracle is None:
-        return 'UNASSESSED'
+        return 'UNASSESSED',()
     try:
         result = adapter.oracle(i,deepcopy(x),deepcopy(value))
         if result is True:
-            return 'PASS'
+            return 'PASS',()
         if result is False:
-            return 'FAIL'
+            return 'FAIL',()
+        if type(result) is Violations:
+            return 'FAIL',result.ids
     except Exception:
         pass
-    return 'HOLD'
+    return 'HOLD',()
+
+
+def _matches(rule,ids):
+    if rule is None:
+        return None if ids else True
+    return rule in ids if ids else None
+
+
+def _shrink(target,adapter,spec,run,model,prior,budget):
+    i,x = target.index,target.data
+    confirmed = {digest(x):target.output_id}
+    def check(row):
+        s,y = run(i,row,'reproduction')
+        if s=='rejected':
+            return None
+        if target.verdict=='FAIL':
+            verdict,ids = _assess(adapter,i,row,s,y)
+            if verdict=='FAIL':
+                valid = _matches(target.rule,ids)
+                if valid is not True:
+                    return valid
+                key = digest(row)
+                previous = confirmed.setdefault(key,digest(y))
+                return True if previous==digest(y) else None
+            return False if verdict=='PASS' else None
+        if target.status!='ok':
+            return True if s==target.status else False if s=='ok' else None
+        if s!='ok':
+            return None
+        if target.witnesses:
+            values = [w.check(row,y) for w in target.witnesses.values()]
+            return None if None in values else all(values)
+        return set(target.signals).issubset(set(model.inspect(y)['alerts'])-prior[i])
+    req = spec['request']
+    identity = [spec['oracle'],target.rule] if target.rule else spec['oracle']
+    scope = dict(revision=req['revision'],state=req['state'],clock=req['clock'],oracle=identity)
+    minimum = reduce_case(check,req['rows'][i],x,budget=budget,scope=scope,graph=spec['graph'])
+    minimum.update(rule_id=target.rule,index=i,origin_id=digest(x),
+                   signals=list(target.witnesses) if target.verdict=='CANDIDATE' else [])
+    return minimum,confirmed
+
+
+def _verify_candidate(adapter,spec,log,target,minimum,confirmed):
+    c = adapter.candidate
+    triggers = {digest(case['input']) for case in c.cases if case['role']=='trigger'}
+    matched = triggers.intersection((digest(target.data),digest(minimum['case'])))
+    if not matched:
+        return None,'unlinked_candidate'
+    # A suite can fail for an unrelated reason or accept the wrong fix.
+    # Bind its trigger to the observed failure and the original oracle.
+    checks = []
+    def runner(path,data):
+        before = sha256(path.read_bytes()).hexdigest()
+        def actual():
+            try:
+                value = c.runner(path,deepcopy(data))
+                canonical(value)
+                outcome = ['ok',value]
+            except Exception:
+                outcome = ['unavailable',None]
+            # A fresh copy on replay cannot reveal a prior mutation.
+            return outcome if intact(path,before) else ['copy_changed',None]
+        state,y = log.call('verification',dict(source=before,input=data),actual)
+        if state=='copy_changed':
+            raise CopyChanged()
+        if state!='ok':
+            raise ValueError('runner failed')
+        key = digest(data)
+        if key in matched:
+            original = before==c.source_sha
+            same = digest(y)==confirmed[key] if original else None
+            verdict,ids = _assess(adapter,target.index,data,'ok',y)
+            valid = (same and verdict=='FAIL' and _matches(target.rule,ids) is True
+                     if original else verdict=='PASS')
+            checks.append(dict(input_id=key,original=original,
+                               matches_observation=same,verdict=verdict,valid=valid))
+        return y
+    proof = verify(c.path,c.change,c.cases,runner,budget=spec['reserve'],
+                   source_sha=c.source_sha,suite_id=c.suite_id)
+    proof['impact'] = spec['repair']['impact']
+    covered = Counter((row['input_id'],row['original']) for row in checks)
+    aligned = (all(row['valid'] for row in checks) and
+               all(covered[key,side]>=2 for key in matched for side in (False,True)))
+    proof['link'] = dict(verified=aligned,checks=checks,rule_id=target.rule)
+    if not aligned:
+        proof['status'] = 'HOLD'
+        return proof,'inconsistent_candidate'
+    return proof,None
 
 
 def _execute(adapter, spec, designs, log):
@@ -195,22 +316,26 @@ def _execute(adapter, spec, designs, log):
     # The evaluator is deliberately downstream of the last planner decision.
     sequences = timeline.exercise(adapter.workflow,spec,log) if spec['timeline'] else None
     cases = []
-    target = None
+    failures = {}
+    possible = candidate = None
     for i,j,m,x,s,y,flags in observations:
         linked = witnesses.get((i,digest(x)),{})
         flags = list(flags)+list(linked)
-        verdict = _judge(adapter,i,x,s,y)
+        verdict,ids = _assess(adapter,i,x,s,y)
         if flags and verdict=='UNASSESSED':
             verdict = 'CANDIDATE'
         held = uncertain.get((i,digest(x)),[])
         if held and verdict=='UNASSESSED':
             verdict = 'HOLD'
         cases.append(dict(index=i,block=j,mask=m,status=s,verdict=verdict,signals=flags,
-                          held_signals=held,
+                          held_signals=held,rules=list(ids),
                           input_id=digest(x),observation_id=digest([s,y])))
-        priority = 3 if verdict=='FAIL' else (2 if linked else 1)
-        if verdict in ('FAIL','CANDIDATE') and (target is None or priority>target[0]):
-            target = priority,verdict,i,x,s,flags,linked,digest(y)
+        if verdict=='FAIL':
+            for code in ids or (None,):
+                if code not in failures:
+                    failures[code] = _Finding(verdict,i,x,s,flags,linked,digest(y),code)
+        elif verdict=='CANDIDATE' and (possible is None or linked and not possible.witnesses):
+            possible = _Finding(verdict,i,x,s,flags,linked,digest(y),None)
     minimum = proof = None
     reason = 'budget'
     if sequences:
@@ -222,87 +347,45 @@ def _execute(adapter, spec, designs, log):
                               verdict=item['status'],signals=[],held_signals=[],
                               input_id=digest(spec['timeline']['schedule'][j]),
                               observation_id=item['evidence']))
-    if target is not None and not any(x[4]=='unstable' for x in observations) and not (
+    attempts = []
+    attempted = set()
+    if (failures or possible) and not any(x[4]=='unstable' for x in observations) and not (
             sequences and sequences['stop']):
-        _,expected,i,x,status,flags,linked,observed = target
-        confirmed = {digest(x):observed}
-        def check(row):
-            s,y = run(i,row,'reproduction')
-            if s=='rejected':
-                return None
-            if expected=='FAIL':
-                verdict = _judge(adapter,i,row,s,y)
-                if verdict=='FAIL':
-                    previous = confirmed.setdefault(digest(row),digest(y))
-                    return True if previous==digest(y) else None
-                return False if verdict=='PASS' else None
-            if status!='ok':
-                return True if s==status else False if s=='ok' else None
-            if s!='ok':
-                return None
-            if linked:
-                values = [w.check(row,y) for w in linked.values()]
-                return None if None in values else all(values)
-            return set(flags).issubset(set(model.inspect(y)['alerts'])-prior[i])
-        minimum = reduce_case(check,rows[i],x,budget=spec['budget']-log.index-spec['reserve'],
-                              scope=dict(revision=req['revision'],state=req['state'],clock=req['clock'],
-                                         oracle=spec['oracle']),graph=spec['graph'])
-        minimum['signals'] = list(linked) if linked and expected=='CANDIDATE' else []
-        reason = minimum['reason']
-        c = adapter.candidate
-        if c and reason=='reproduced' and expected=='FAIL':
-            triggers = {digest(case['input']) for case in c.cases if case['role']=='trigger'}
-            matched = triggers.intersection((digest(x),digest(minimum['case'])))
-            if not matched:
+        targets = list(failures.values()) if failures else [possible]
+        available = spec['budget']-log.index-spec['reserve']
+        count = min(len(targets),spec['reproduce_limit'],available//3)
+        for position,target in enumerate(targets[:count]):
+            # Keep at least three calls per remaining reproduction. Return unused calls.
+            left = spec['budget']-log.index-spec['reserve']
+            item,confirmed = _shrink(target,adapter,spec,run,model,prior,left//(count-position))
+            attempts.append(item)
+            attempted.add(target.rule)
+            if minimum is None:
+                minimum = item
+                reason = item['reason']
+            if adapter.candidate and target.verdict=='FAIL' and adapter.candidate.rule_id==target.rule:
+                candidate = target,item,confirmed
+        if adapter.candidate and failures:
+            if candidate is None:
                 reason = 'unlinked_candidate'
+            elif candidate[1]['reason']=='reproduced':
+                proof,issue = _verify_candidate(adapter,spec,log,*candidate)
+                reason = issue or reason
             else:
-                # A suite can fail for an unrelated reason or accept the wrong fix.
-                # Bind its trigger to the observed failure and the original oracle.
-                checks = []
-                def runner(path,data):
-                    before = sha256(path.read_bytes()).hexdigest()
-                    def actual():
-                        try:
-                            value = c.runner(path,deepcopy(data))
-                            canonical(value)
-                            outcome = ['ok',value]
-                        except Exception:
-                            outcome = ['unavailable',None]
-                        # A fresh copy on replay cannot reveal a prior mutation.
-                        return outcome if intact(path,before) else ['copy_changed',None]
-                    state,y = log.call('verification',dict(source=before,input=data),actual)
-                    if state=='copy_changed':
-                        raise CopyChanged()
-                    if state!='ok':
-                        raise ValueError('runner failed')
-                    key = digest(data)
-                    if key in matched:
-                        original = before==c.source_sha
-                        same = digest(y)==confirmed[key] if original else None
-                        verdict = _judge(adapter,i,data,'ok',y)
-                        valid = (same and verdict=='FAIL') if original else verdict=='PASS'
-                        checks.append(dict(input_id=key,original=original,
-                                           matches_observation=same,verdict=verdict,valid=valid))
-                    return y
-                proof = verify(c.path,c.change,c.cases,runner,budget=spec['reserve'],
-                               source_sha=c.source_sha,suite_id=c.suite_id)
-                proof['impact'] = spec['repair']['impact']
-                covered = Counter((row['input_id'],row['original']) for row in checks)
-                aligned = (all(row['valid'] for row in checks) and
-                           all(covered[key,side]>=2 for key in matched for side in (False,True)))
-                proof['link'] = dict(verified=aligned,checks=checks)
-                if not aligned:
-                    proof['status'] = 'HOLD'
-                    reason = 'inconsistent_candidate'
+                reason = candidate[1]['reason']
+    coverage = dict(detected=list(failures),attempted=[r['rule_id'] for r in attempts
+                                                     if r['rule_id'] in failures],
+                    not_run=[k for k in failures if k not in attempted])
     if any(x[4]=='unstable' for x in observations):
         reason = 'unstable'
     if sequences and sequences['stop']:
         reason = sequences['stop']
-    baseline = [_judge(adapter,i,rows[i],s,y) for i,(s,y) in enumerate(base)]
+    baseline = [_assess(adapter,i,rows[i],s,y)[0] for i,(s,y) in enumerate(base)]
     counts = dict(Counter(row['verdict'] for row in cases))
     status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
     return dict(status=status,reason=reason,cases=cases,counts=counts,screened=screened,intervention=numeric,
-                baseline=baseline,minimum=minimum,repair=proof,allocation=result['allocation'],
+                baseline=baseline,minimum=minimum,additional_minima=attempts[1:],rule_coverage=coverage,
+                repair=proof,allocation=result['allocation'],
                 timeline=sequences,
                 decision=result.get('decision'),per_block=result['per_block'],
                 not_run=len(designs)*(1<<req['dimension'])-screened)

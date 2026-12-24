@@ -45,13 +45,32 @@ def render(report):
     explanation = {'PAUSED':'호출 사이에서 멈췄습니다. 같은 계획과 실행 폴더로 재개할 수 있습니다.',
                    'HOLD':'원본 판정을 보류합니다. 사본의 수정 검증 결과는 아래에서 별도로 확인하세요.',
                    'OBSERVED_PASS':'실행한 범위에서 명세가 일치했습니다. 전체 기능과 출시 여부는 별도 검토가 필요합니다.'}
-    changes = ', '.join(map(str,minimal.get('changes',[]))) or '미확인'
+    changes = (', '.join(map(str,minimal['changes'])) if minimal.get('reason')=='reproduced'
+               else '미확인')
     state = report['status']
     heading = {'PAUSED':'일시 정지','HOLD':'판정 보류','OBSERVED_PASS':'관측 범위 통과'}[state]
     proof_status = {'VERIFIED_CANDIDATE':'수정 전 실패, 수정 후 통과', 'HOLD':'추가 확인 필요'}.get(
         proof.get('status'),'미실행')
     scope = {'smallest_within_changes':'변경 항목 안에서 가장 작은 조합',
              'one_deletion':'한 항목씩 빼면 재현되지 않음'}.get(minimal.get('minimality'),'미확인')
+    rule_block = ''
+    coverage = report.get('rule_coverage',{})
+    if any(coverage.get('detected',[])):
+        def code(name):
+            return safe(name or '이름 없음')
+        def one(row):
+            ok = row['reason']=='reproduced'
+            extent = {'smallest_within_changes':'최소 조합 확인','one_deletion':'한 항목씩 제거해 확인'}
+            size = extent.get(row['minimality'],'최소성 미확인')
+            fields = ', '.join(map(str,row['changes'])) if ok else '재현 미확인'
+            return (f"<li><b>{code(row['rule_id'])}</b>　{safe(fields)} · {size} · "
+                    f"{row['calls']}회</li>")
+        attempts = ([minimal] if minimal else [])+report['additional_minima']
+        lines = ''.join(map(one,attempts))
+        missing = ', '.join(map(code,coverage['not_run'])) or '없음'
+        rule_block = (f'<section><h2>규칙별 재현</h2><ul>{lines}</ul>'
+                      f'<p>재현 미실행　{missing}</p>'
+                      '<small>각 규칙의 첫 실패를 조사했습니다. 여러 규칙에 원인이 하나일 수 있습니다.</small></section>')
     issues = [x for x in report.get('cases',[]) if x['verdict']!='PASS']
     attention = ''.join(f"<li>입력 {x['index']} · {location(x)[0]} / {location(x)[1]} <b>{safe(x['verdict'])}</b></li>"
                         for x in issues[:6])
@@ -104,6 +123,11 @@ def render(report):
                    f'<p>최초 실패 순서　{state_text}</p>'
                    '<small>제어된 시계로 실행한 순서입니다. 실제 동시성은 별도 검증이 필요합니다.</small></section>')
     note = reasons.get(report.get('reason'),explanation[state])
+    baseline = report.get('baseline',[])
+    if state!='PAUSED' and baseline and report.get('reason')!='baseline_unavailable':
+        unclear = sum(item!='PASS' for item in baseline)
+        if unclear:
+            note += f' 기준 입력 {len(baseline)}건 중 {unclear}건도 명세 일치를 확인하지 못했습니다.'
     return f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>검증 기록 · {safe(report['run_id'])}</title>
@@ -134,7 +158,7 @@ summary{{cursor:pointer;font-weight:700;padding:10px 0}}code{{color:var(--soft);
 <p>재현 항목　{safe(changes)}<br>확인 범위　{scope}<br>
 사본 검증　{proof_status}</p>{highlights}
 <small>불일치 수는 관측 건수입니다. 같은 결함에서 여러 입력이 실패할 수 있습니다.</small></section>
-{impact_note}{detail}<section><h2>호출 내역</h2><ul>{phases}</ul>
+{rule_block}{impact_note}{detail}<section><h2>호출 내역</h2><ul>{phases}</ul>
 <p>어댑터 실행 {costs['callback_ns']/1e6:.2f} ms · 남은 호출 {costs['remaining']}회</p>
 <details open><summary>탐색 관측 {len(report.get('cases',[]))}건</summary>
 <table><thead><tr><th>블록</th><th>마스크</th><th>응답</th><th>판정</th></tr></thead><tbody>{cases}</tbody></table></details></section>

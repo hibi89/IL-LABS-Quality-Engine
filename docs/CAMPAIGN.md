@@ -112,3 +112,25 @@ round15는 현재 가중치로만 다음 순서를 가배분하고, 한 블록�
 verify-run은 같은 엔진으로 생성한 캠페인 폴더를 읽기 전용으로 확인한다. 실행기, 제품 소스와 판정기는 호출하지 않는다. 열린 쓰기 작업, 손상된 장부·계획·현재 보고서 파일, 미완료 동작은 오류로 처리한다. 전체 폴더를 복사해 다시 확인할 수 있다. 완료 시 final, 중단 상태면 가장 최근 pause-N 또는 파일 교환 중인 현재 요청을 확인한다. 과거 중단 출력은 검증 범위에 포함되지 않는다. Python에서 audit만 실행했다면 export까지 완료한다. 일관성 검증의 종료 코드 0과 원본 판정은 별개다. 출력의 state를 확인한다. 재작성까지 탐지하는 서명이나 사용자 신원 인증은 제공하지 않는다. 로그와 보고서에는 개인 기기에서만 다룰 입력·출력이 포함될 수 있다.
 
 estimate는 [독립 균일 단일점](RARE_LIMIT.md) 전용 비용 계산이다. 위 예시의 총 660회는 기준 입력 20회를 포함한다. 결과의 mean95와 chance95는 각각 기대 검출률 95% 및 한 실행에서 검출률 95% 이상을 달성할 확률 95%에 필요한 총 호출 수다. 실행 상한보다 큰 숫자도 분석 목적으로 표시한다. 실제 대상의 오류 분포가 알려지지 않으면 제품 성능으로 해석하지 않는다.
+
+## 여러 규칙이 함께 실패할 때
+
+서로 다른 규칙이 같은 입력에서 깨질 수 있다면 각 규칙을 이름으로 구분한다. 아래는 결과의 두 항목이 각각 참이어야 한다고 명세한 예다. 응답이 일부 빠져 검사할 수 없으면 보류한다.
+
+    from quality_engine.campaign import Adapter, Violations
+
+    def judge(index, row, output):
+        if not all(type(output.get(k)) is bool for k in ("valid", "balanced")):
+            return None
+        failed = [k for k in ("valid", "balanced") if not output[k]]
+        return Violations(*failed) if failed else True
+
+    adapter = Adapter("checks", "v1", "rules-v1", run, judge, reproduce_limit=2)
+
+run은 호출자가 작성한 로컬 함수다. 위반 규칙을 모두 명시하는 명세가 있어야 다른 규칙의 실패를 대조로 사용할 수 있다. 입력 규칙별 시도는 report.json의 minimum 및 additional_minima, 시도하지 못한 규칙은 rule_coverage.not_run에서 확인한다. 이름을 붙인 규칙에는 수정 후보에도 일치하는 rule_id가 있어야 한다. 사본에서 발견 당시의 실패 응답이 유지되고, 수정본에서 기존 판정도 통과해야 한다. 사본 범위의 검증은 다른 규칙의 자동 승인이나 실제 제품 변경으로 이어지지 않는다.
+
+두 규칙이 함께 깨지는 합성 예제를 실행한다. 전체 30회 중 27회에서 멈춘 뒤 나머지를 이어간다. 첫 규칙에는 a와 b가 모두 필요하고 둘째 규칙은 c 하나로 재현된다. 동일 규칙이 깨진 여러 입력은 각각의 원인으로 합산하지 않는다.
+
+    python -m quality_engine campaign --request examples/rules.json --out runs/rules --stop-after 27
+    python -m quality_engine campaign --out runs/rules --resume
+    python -m quality_engine verify-run runs/rules

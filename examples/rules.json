@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "rule-pair",
+    "seed": 14000,
+    "budget": 48,
+    "policy": "hull15"
+  },
+  "checksum": "38920cbeeb315b67cb48982a7139d4d0d3b3e5f1b61ab5655b9efabaf4c4da29"
+}

@@ -4,7 +4,7 @@ from pathlib import Path
 import runpy
 
 from . import quota_fixture
-from .campaign import Adapter, Candidate
+from .campaign import Adapter, Candidate, Violations
 from .contracts import canonical, require
 from .repair import boundaries, validate_suite
 
@@ -41,6 +41,15 @@ def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
+    if name=='rule-pair':
+        spec = request(seed,policy,budget) | dict(adapter=name,run_id='rules-demo',
+            count=1,rows=[dict.fromkeys('abcd',False)],screen=16)
+        def indicators(i,row):
+            return dict(first=row['a'] and row['b'],second=row['c'])
+        def correct(i,row,y):
+            failed = [code for code,k in [('AB','first'),('C','second')] if y[k]]
+            return Violations(*failed) if failed else True
+        return spec,Adapter(name,'sample1','both',indicators,correct,reproduce_limit=2)
     if name in ('timeline-stale','timeline-fixed'):
         from .timeline_fixture import example
         return example(name,seed,policy,budget)
