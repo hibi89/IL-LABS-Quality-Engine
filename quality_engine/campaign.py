@@ -13,7 +13,7 @@ from .contracts import canonical, digest, keys, label, require
 from .dependencies import analyze, candidate_impact
 from .experience import select
 from .interactions import blocks, invoke, point
-from . import advisory,equivalence,intervention,recheck,timeline
+from . import advisory,equivalence,intervention,recheck,recovery,timeline
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
@@ -83,6 +83,7 @@ class Adapter:
     review: advisory.Review | None = None
     pairs: equivalence.Equivalence | None = None
     reuse_controls: bool = False
+    drill: recovery.Recovery | None = None
 
 
 def engine_id():
@@ -133,10 +134,11 @@ def plan(request, adapter):
     probes = intervention.design(rows,adapter.numeric_axes)
     require(len(probes)==adapter.numeric_axes,'insufficient controlled integer inputs')
     order = timeline.describe(adapter.workflow)
+    drill = recovery.describe(adapter.drill) if adapter.drill is not None else None
     require(type(adapter.reuse_controls) is bool,'deterministic controls require a boolean setting')
     pairs = equivalence.describe(adapter.pairs,rows)
     maximum = (len(probes)*len(intervention.OFFSETS)+(order['reserve'] if order else 0)+
-               (pairs['reserve'] if pairs else 0))
+               (pairs['reserve'] if pairs else 0)+(drill['reserve'] if drill else 0))
     if c and c.recheck:
         # One complete copy pair, repeated. A probe can yield at most one new input.
         repair['recheck'] = 4*(len(rows)+request['screen']+len(probes)*len(intervention.OFFSETS))
@@ -161,6 +163,8 @@ def plan(request, adapter):
                 cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records),
                 review=advisory.describe(adapter.review),pairs=pairs,reuse_controls=adapter.reuse_controls)
+    if drill:
+        spec['recovery'] = drill
     if type(adapter.oracle) is Reference:
         spec['reference'] = adapter.oracle.describe()
         spec['oracle'] = digest([adapter.oracle_version, adapter.oracle.version])
@@ -316,8 +320,12 @@ def _execute(adapter, spec, designs, log):
         return log.call(phase,dict(index=i,input=x),lambda:invoke(adapter.run,i,x))
     base = [run(i,x,'training') for i,x in enumerate(rows)]
     if any(s!='ok' for s,y in base):
-        return dict(status='HOLD',reason='baseline_unavailable',cases=[],screened=0,
-                    baseline=[s for s,y in base],repair=None,minimum=None)
+        result = dict(status='HOLD',reason='baseline_unavailable',cases=[],screened=0,
+                      baseline=[s for s,y in base],repair=None,minimum=None)
+        if 'recovery' in spec:
+            result['recovery'] = dict(status='NOT_RUN',reason=result['reason'],calls=0,
+                                      not_run=[s['id'] for s in spec['recovery']['steps']])
+        return result
     model = LogicModel(list({canonical(y):y for s,y in base}.values()))
     prior = [set(model.inspect(y)['alerts']) for s,y in base]
     observations = []
@@ -351,6 +359,11 @@ def _execute(adapter, spec, designs, log):
                 observations.append((i,None,None,x,s,y,signals))
     # The evaluator is deliberately downstream of the last planner decision.
     sequences = timeline.exercise(adapter.workflow,spec,log) if spec['timeline'] else None
+    stopped = bool(sequences and sequences['stop'])
+    drill = None
+    if 'recovery' in spec and not stopped:
+        drill = recovery.recorded(adapter.drill,spec['recovery'],log)
+        stopped = drill['status']!='PASS'
     paired = equivalence.inspect(spec['pairs'],designs,observations,req['seed'])
     review = advisory.review(adapter.review,spec['review'],observations)
     cases = []
@@ -394,12 +407,15 @@ def _execute(adapter, spec, designs, log):
                               verdict=item['status'],signals=[],held_signals=[],
                               input_id=digest(spec['timeline']['schedule'][j]),
                               observation_id=item['evidence']))
+    if drill:
+        cases.append(dict(index=0,block=None,mask=None,scenario='recovery',status=drill['reason'],
+                          verdict=drill['status'],signals=[],held_signals=[],
+                          input_id=digest(spec['recovery']),observation_id=drill['evidence']))
     attempts = []
     attempted = set()
-    if not any(x[4]=='unstable' for x in observations) and not (sequences and sequences['stop']):
+    if not any(x[4]=='unstable' for x in observations) and not stopped:
         equivalence.reproduce(paired,spec['pairs'],spec,designs,observations,run)
-    if (failures or possible) and not any(x[4]=='unstable' for x in observations) and not (
-            sequences and sequences['stop']):
+    if (failures or possible) and not any(x[4]=='unstable' for x in observations) and not stopped:
         targets = list(failures.values()) if failures else [possible]
         available = spec['budget']-log.index-spec['reserve']
         count = min(len(targets),spec['reproduce_limit'],available//3)
@@ -445,6 +461,8 @@ def _execute(adapter, spec, designs, log):
         reason = 'unstable'
     if sequences and sequences['stop']:
         reason = sequences['stop']
+    if drill and stopped:
+        reason = drill['reason']
     baseline = [_assess(adapter,i,rows[i],s,y)[0] for i,(s,y) in enumerate(base)]
     counts = dict(Counter(row['verdict'] for row in cases))
     status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
@@ -453,13 +471,19 @@ def _execute(adapter, spec, designs, log):
             status = 'HOLD'
         if (paired['reproduction'] or {}).get('reason')=='unstable':
             status,reason = 'HOLD','unstable'
+    if stopped:
+        status = 'HOLD'
+    extra = {}
+    if 'recovery' in spec:
+        extra['recovery'] = drill or dict(status='NOT_RUN',calls=0,reason=reason,
+                                           not_run=[s['id'] for s in spec['recovery']['steps']])
     return dict(status=status,reason=reason,cases=cases,counts=counts,screened=screened,intervention=numeric,
                 pairs=paired,
                 baseline=baseline,minimum=minimum,additional_minima=attempts[1:],rule_coverage=coverage,
                 repair=proof,allocation=result['allocation'],review=review,
                 timeline=sequences,
                 decision=result.get('decision'),per_block=result['per_block'],
-                not_run=len(designs)*(1<<req['dimension'])-screened)
+                not_run=len(designs)*(1<<req['dimension'])-screened,**extra)
 
 
 def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_tip=None):

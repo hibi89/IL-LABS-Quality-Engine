@@ -33,10 +33,13 @@ def render(report):
                      metric('미탐색 조합',report.get('not_run','미산정'))])
     names = {'training':'기준 입력','search':'탐색','stability':'안정성 확인',
              'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증','recheck':'기존 관측 재검사',
+             'recovery':'실제 상태 대조',
              'intervention':'수치 개입','timeline':'순서 시험','timeline_replay':'순서 재현',
              'timeline_reduce':'순서 축소','pair_reproduction':'입력 쌍 재현'}
     phases = ''.join(f'<li>{safe(names.get(k,k))} <b>{v}</b></li>' for k,v in costs['phases'].items())
     def location(c):
+        if c.get('scenario')=='recovery' and report.get('recovery',{}).get('evidence')==c['observation_id']:
+            return '복구','상태'
         if 'scenario' in c:
             return '순서',safe(c['scenario'])
         return (c['block'],c['mask']) if c['block'] is not None else ('수치','—')
@@ -139,6 +142,22 @@ def render(report):
                   f'<ul>{"".join(findings[:10])}</ul>'
                   '<small>관측에서 추론한 규칙입니다. 정상적인 구간 변화도 반례가 될 수 있습니다. '
                   '자세한 근거와 보류 사유는 report.json에 있습니다.</small></section>')
+    drill = report.get('recovery')
+    if drill:
+        labels = {'setup_failed':'초기화 실패', 'unreadable_initial':'초기 상태 판독 실패',
+                  'wrong_initial':'시작 상태 불일치', 'incomplete':'불완전한 실행',
+                  'unknown_outcome':'작업 결과 미확정', 'unreadable_state':'상태 판독 실패',
+                  'unverified_boundary':'중단 시점 미확인', 'unexpected_reply':'응답 불일치',
+                  'unexpected_state':'저장 상태 불일치', 'cleanup_failed':'시험 환경 정리 실패',
+                  'confirmed':'상태 일치'}
+        rows = ''.join(f'<li>{safe(t["id"])} <b>{safe(t["status"])}</b></li>'
+                       for t in drill.get('trace',[]))
+        omitted = ', '.join(map(safe,drill['not_run'])) or '없음'
+        result = safe(labels.get(drill['reason'],drill['reason']))
+        detail += (f'<section><h2>저장 상태 복구</h2><p>{result} · 작업 {drill.get("actions",0)}회'
+                   f' · 상태 판독 {drill.get("probes",0)}회</p><ul>{rows}</ul>'
+                   f'<p>미실행　{omitted}</p><small>중단 시점과 재개 후의 상태를 함께 확인합니다. '
+                   '불명확한 작업은 자동으로 반복하지 않습니다.</small></section>')
     sequences = report.get('timeline')
     if sequences:
         rows = sequences['results']

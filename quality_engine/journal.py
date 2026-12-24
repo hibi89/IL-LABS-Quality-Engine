@@ -75,13 +75,20 @@ class Journal:
         head['checksum'] = digest(head)
         self.db.execute('UPDATE header SET payload=? WHERE id=1',(canonical(head),))
 
-    def call(self, phase, request, callback, *, units=1):
+    def call(self, phase, request, callback, *, units=1, measured=False):
         """Callback returns JSON. Re-walk exact paid prefix before invoking new work."""
         request = _decode(canonical(request))
         require(type(units) is int and 1<=units<=self.limit,'invalid observation cost')
+        if measured:
+            require(phase=='recovery' and request.get('reserve')==units,'invalid variable cost')
         key = digest([phase,request,units])
         if self.cursor<len(self.rows):
             row = self.rows[self.cursor]
+            if measured:
+                require(1<=row['units']<=units and row['response']['calls']==row['units'],
+                        'wrong measured cost')
+                units = row['units']
+                key = digest([phase,request,units])
             if row['phase']!=phase or row['key']!=key:
                 raise Diverged('call sequence changed')
             self.index += units
@@ -100,6 +107,13 @@ class Journal:
             self._header(pending=key)
         start,cpu = perf_counter_ns(),process_time_ns()
         response = callback()
+        if measured:
+            # Stop/pause uses the full reservation. A completed prefix is billed
+            # by the observed steps. Both numbers are part of the durable key.
+            paid = response['calls']
+            require(type(paid) is int and 1<=paid<=units,'invalid measured cost')
+            units = paid
+            key = digest([phase,request,units])
         row = dict(phase=phase,key=key,request=request,response=response,units=units,
                    wall_ns=perf_counter_ns()-start,cpu_ns=process_time_ns()-cpu)
         payload = canonical(row)
