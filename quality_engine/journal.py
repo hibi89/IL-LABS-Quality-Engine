@@ -38,7 +38,7 @@ class Journal:
         self.tip = identity
         state, = db.execute('SELECT payload FROM header WHERE id=1').fetchone()
         head = _decode(state)
-        keys(head,('checksum','identity','pending','count','tip','completed'))
+        keys(head,('checksum','identity','pending','count','tip','completed','pause'))
         require(head.pop("checksum")==digest(head),"corrupt journal header")
         require(head['identity']==identity,'plan, version, adapter or oracle changed')
         require(head['pending'] is None,'interrupted call with unknown outcome, start fresh')
@@ -60,10 +60,14 @@ class Journal:
         require(type(head['count']) is int and head['count']==len(self.rows) and
                 sum(self.phases.values())<=limit and head['tip']==self.tip,'incomplete journal')
         self.completed = head['completed']
+        self.paused = head['pause']
+        if self.paused is not None:
+            keys(self.paused,('key','marker'))
+            require(self.completed is None,'inconsistent checkpoint')
 
-    def _header(self, pending=None, completed=None):
+    def _header(self, pending=None, completed=None, pause=None):
         head = dict(identity=self.identity,tip=self.tip,count=len(self.rows),
-                    pending=pending,completed=completed)
+                    pending=pending,completed=completed,pause=pause)
         head['checksum'] = digest(head)
         self.db.execute('UPDATE header SET payload=? WHERE id=1',(canonical(head),))
 
@@ -79,6 +83,8 @@ class Journal:
             self.index += units
             self.cursor += 1
             return _decode(canonical(row['response']))
+        if self.paused and not self.new and self.paused['key']!=key:
+            raise Diverged('next observation changed')
         if self.completed or self.index+units>self.limit:
             raise Diverged('unexpected call or budget exceeded')
         if self.stop_after is not None and self.new+units>self.stop_after:
@@ -105,7 +111,18 @@ class Journal:
             self._header()
         return _decode(canonical(stored['response']))
 
+    def checkpoint(self, result):
+        job = result['next_job']
+        key = digest([job['phase'],job['request'],job.get('units',1)])
+        pause = dict(key=key,marker=digest([self.tip,result]))
+        if self.paused and not self.new:
+            require(self.paused==pause,'changed pause checkpoint')
+        else:
+            with self.db:
+                self._header(pause=pause)
+
     def finish(self, result):
+        require(not self.paused or self.new,'unconsumed pause checkpoint')
         require(self.cursor==len(self.rows) and self.index==sum(self.phases.values()),
                 'unconsumed prior observations')
         marker = digest([self.tip,result])
@@ -150,7 +167,7 @@ def journal(folder, plan, *, resume=False, stop_after=None):
                     with db:
                         db.execute('CREATE TABLE header(id INTEGER PRIMARY KEY,payload BLOB)')
                         db.execute('CREATE TABLE calls(id INTEGER PRIMARY KEY,payload BLOB,checksum TEXT)')
-                        head = dict(identity=identity,tip=identity,count=0,pending=None,completed=None)
+                        head = dict(identity=identity,tip=identity,count=0,pending=None,completed=None,pause=None)
                         head['checksum'] = digest(head)
                         db.execute('INSERT INTO header VALUES(1,?)',(canonical(head),))
                     with (root/'plan.json').open('xb') as f:

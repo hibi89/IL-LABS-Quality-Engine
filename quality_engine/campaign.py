@@ -299,8 +299,10 @@ def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_t
             next_job = dict(phase=phase,index=log.index+1,request=next_input)
             if units>1:
                 next_job['units'] = units
-            return dict(**common,status='PAUSED',reason='call_boundary',costs=log.costs(),
-                        evidence_id=log.tip,next_job=next_job)
+            result = dict(**common,status='PAUSED',reason='call_boundary',costs=log.costs(),
+                          evidence_id=log.tip,next_job=next_job)
+            log.checkpoint(result)
+            return result
         result.update(common,costs=log.costs(),evidence_id=log.tip)
         result['result_id'] = log.finish(result)
         return result

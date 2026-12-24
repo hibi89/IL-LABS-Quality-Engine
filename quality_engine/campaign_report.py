@@ -149,11 +149,15 @@ button.onclick=()=>{{dark=!dark;paint();try{{localStorage.setItem("qeDark",dark?
 </script></body></html>'''
 
 
-def export(folder, report):
+def files_for(report):
     message = result_message(report)
     consume(message,plan_id=report['plan_id'])
-    files = {'report.json':pretty(report),'cases.csv':_table(report),'report.html':render(report),
-             'sovia.json':pretty(message)}
+    return {'report.json':pretty(report),'cases.csv':_table(report),'report.html':render(report),
+            'sovia.json':pretty(message)}
+
+
+def export(folder, report):
+    files = files_for(report)
     name = ('pause-'+str(report['costs']['calls']) if report['status']=='PAUSED' else 'final')
     target = Path(folder)/name
     target.mkdir(exist_ok=True)

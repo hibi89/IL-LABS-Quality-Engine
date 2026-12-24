@@ -71,3 +71,5 @@ QE20-002 · 파일 교환은 docs/CAMPAIGN.md의 exchange와 examples.offline을
 QE13-002 / QE20-004 · examples/integer.json을 사용해 --stop-after 11 뒤 --resume. 새 입력을 시험할 때 numeric_axes만큼 정수 축이 있어야 한다. 조합과 수치 개입 모두 끝난 후에 명세로 채점한다. 근거가 없는 업무상 단정은 금지한다.
 
 QE14-002 · docs/CAMPAIGN.md의 timeline.json과 fixed.json은 같은 시나리오를 비교한다. journal은 완료한 사건 묶음의 동작 수로 계상한다. 중단된 1회가 완료된 증거가 없으면 보류한다.
+
+QE20-005 · 폴더별 verify-run으로 현재 중단·완료 근거를 읽기 전용 검증한다. 과거 폴더는 그 엔진과 바이트가 동일한 작업 사본이 필요하다. 새 요청에 기존 실행 폴더를 재사용하지 않는다.

@@ -56,6 +56,22 @@ def demo():
 
 
 def run(args):
+    if args.command=='estimate':
+        from .exact_cost import exact_cost
+        require(2<=args.dimension<=12 and 1<=args.blocks<=64 and
+                0<=args.training<=args.budget,'invalid estimate')
+        result = exact_cost(args.blocks,1<<args.dimension,args.budget-args.training)
+        data = dict(assumptions='one independent uniform exact fault per block, no side signal',
+                    blocks=args.blocks,axes=args.dimension,training=args.training,total=args.budget,
+                    execution_cap=8192)
+        for name in ('recall','chance'):
+            data[name] = dict(percent=float(100*result[name]),fraction=str(result[name]))
+        for name in ('mean95','chance95'):
+            data[name] = result[name]+args.training
+        message = (f"Conditional mean {data['recall']['percent']:.3f}% | "
+                   f"chance of 95% {data['chance']['percent']:.3f}% | "
+                   f"totals for mean / chance 95% {data['mean95']} / {data['chance95']}")
+        return {'estimate.json':pretty(data)},message,0
     if args.command == "adaptive-demo":
         from .adaptive import adaptive
         rows = [dict.fromkeys("abcdef",False) for _ in range(3)]
@@ -168,7 +184,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m quality_engine")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in [("exchange", "request the next local observation without executing software"),
+    check = sub.add_parser('verify-run',help='check the latest campaign checkpoint without executing it')
+    check.add_argument('folder',type=Path)
+    for name, help_text in [('estimate','estimate independent uniform single-point costs'),
+                            ("exchange", "request the next local observation without executing software"),
                             ("campaign", "run or resume the trusted offline audit example"),
                             ("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
@@ -183,6 +202,11 @@ def main(argv=None):
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name=='estimate':
+            cmd.add_argument('--blocks',type=int,required=True)
+            cmd.add_argument('--dimension',type=int,required=True)
+            cmd.add_argument('--budget',type=int,required=True)
+            cmd.add_argument('--training',type=int,required=True)
         if name == "exchange":
             cmd.add_argument("spec",type=Path)
             cmd.add_argument("--answer",type=Path)
@@ -217,8 +241,12 @@ def main(argv=None):
         if name == "motion":
             cmd.add_argument("--intervals", type=int, default=60)
     args = parser.parse_args(argv)
-    target = args.out or Path("runs") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     try:
+        if args.command=='verify-run':
+            from .receipt import verify_run
+            print(pretty(verify_run(args.folder)),end='')
+            return 0
+        target = args.out or Path("runs") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
         if args.command == "exchange":
             from .exchange import advance
             require(args.out is not None,'exchange requires an explicit run folder')
