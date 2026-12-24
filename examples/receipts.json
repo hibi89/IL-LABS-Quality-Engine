@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "project": "sqlite-replay",
+  "ledger": {
+    "lots": {"A": 30, "B": 26, "C": 20},
+    "replay": "A",
+    "return_units": 10
+  }
+}

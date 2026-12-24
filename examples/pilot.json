@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "project": "synthetic-lab",
+  "ledger": {
+    "lots": {"A": 30, "B": 26, "C": 20},
+    "replay": "A",
+    "return_units": 10
+  },
+  "checks": [
+    {
+      "id": "scope",
+      "part": "access",
+      "cases": [
+        {"input": {"owner": "red", "viewer": "red"}, "expect": {"visible": true}},
+        {"input": {"owner": "red", "viewer": "blue"}, "expect": {"visible": false}}
+      ]
+    }
+  ],
+  "matrix": {
+    "mode": "pairwise",
+    "stride": 7,
+    "factors": {
+      "viewport": ["compact", "desktop", "wide"],
+      "theme": ["light", "dark"],
+      "zoom": ["100", "150"],
+      "navigation": ["pointer", "keyboard"]
+    },
+    "pinned": [
+      {"viewport": "compact", "theme": "dark", "zoom": "150", "navigation": "keyboard"}
+    ]
+  },
+  "scenes": [
+    {"id": "historical", "input": {"as_of": "2026-05-31", "access": "staff"},
+     "facts": {"days": 10, "clause": "R2", "status": "previous"},
+     "bands": {"font_px": [16, 1], "gap_px": [12, 2], "button_px": [40, 2]}},
+    {"id": "active", "input": {"as_of": "2026-06-01", "access": "staff"},
+     "facts": {"days": 5, "clause": "R8", "status": "current"},
+     "bands": {"font_px": [16, 1], "gap_px": [12, 2], "button_px": [40, 2]}},
+    {"id": "redaction", "input": {"as_of": "2026-06-01", "access": "guest"},
+     "facts": {"days": null, "clause": null, "status": "hidden"},
+     "bands": {"font_px": [16, 1], "gap_px": [12, 2], "button_px": [40, 2]}}
+  ]
+}

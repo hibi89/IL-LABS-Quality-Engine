@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="370" viewBox="0 0 1080 370" role="img" aria-labelledby="t d">
+  <title id="t">IL LABS Quality Engine — synthetic replay</title>
+  <desc id="d">Passed cases across five revisions: 27, 33, 39, 27, 39. Revision 4 failed six replay cases and six UI cases. Revision 5 passed all 39.</desc>
+  <rect width="1080" height="370" rx="18" fill="#101d2e"/>
+  <g font-family="Arial, sans-serif" fill="#f2f8ff">
+    <g font-size="15" font-weight="bold" letter-spacing="2">
+      <text x="42" y="47" fill="#7ce6d5">IL LABS</text>
+      <text x="142" y="47" fill="#a5b8cf">/ QUALITY ENGINE</text>
+      <text x="1038" y="47" text-anchor="end" fill="#a5b8cf">SYNTHETIC REPLAY</text>
+    </g>
+    <text x="42" y="98" font-size="34" font-weight="bold">Which checks broke again?</text>
+    <g fill="none" stroke="#314258">
+      <path d="M42 125H1038M664 156V334"/>
+      <path d="M100 188H601M100 248H601M100 308H601" stroke-dasharray="4 5"/>
+    </g>
+    <g fill="#b3c5d8" font-size="16">
+      <text x="42" y="158">Passed cases per revision</text>
+      <text x="42" y="193">39</text><text x="42" y="253">33</text><text x="42" y="313">27</text>
+      <text x="701" y="158">Revision 04</text>
+    </g>
+    <path d="M100 308L225 248L350 188L475 308L600 188" fill="none" stroke="#71ded0" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M350 188L475 308" stroke="#ff987d" stroke-width="4"/>
+    <g fill="#71ded0" stroke="#101d2e" stroke-width="3">
+      <circle cx="100" cy="308" r="8"/><circle cx="225" cy="248" r="8"/><circle cx="350" cy="188" r="8"/>
+      <circle cx="475" cy="308" r="9" fill="#ff987d"/><circle cx="600" cy="188" r="8"/>
+    </g>
+    <g fill="#b3c5d8" font-size="16" text-anchor="middle">
+      <text x="100" y="343">01</text><text x="225" y="343">02</text><text x="350" y="343">03</text>
+      <text x="475" y="343" fill="#ff987d">04</text><text x="600" y="343">05</text>
+    </g>
+    <text x="701" y="201" fill="#ff987d" font-size="30" font-weight="bold">12 regressions</text>
+    <g fill="#d2deed" font-size="18">
+      <text x="701" y="239">06   Repeated delivery errors</text>
+      <text x="701" y="269">06   Compact layout failures</text>
+    </g>
+    <text x="701" y="327" fill="#71ded0" font-size="20" font-weight="bold">Revision 05  ·  39/39 passed</text>
+  </g>
+</svg>

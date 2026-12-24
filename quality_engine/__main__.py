@@ -1,0 +1,112 @@
+"""CLI. No subprocesses, network, dynamic plugins, or writes outside the new output folder."""
+import argparse
+import csv
+import io
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import __version__
+from .contracts import canonical, label, pretty, read, require
+from .demo import simulate
+from .evaluate import combine, evaluate, event
+from .math_tools import motion
+from .plan import build
+from .report import render
+
+
+def bundle(report):
+    return {"report.json": pretty(report), "report.html": render(report),
+            "orbit.json": pretty(event(report))}
+
+
+def write_new(directory, contents):
+    """Names come only from this module. Refuse prior evidence directories."""
+    directory.mkdir(parents=True, exist_ok=False)
+    for relative, content in contents.items():
+        path = directory / relative
+        path.parent.mkdir(exist_ok=True)
+        with path.open("x", encoding="utf-8", newline="") as handle:
+            handle.write(content)
+
+
+def summary(report):
+    h = report["history"][-1]
+    c = h["counts"]
+    return (f"{report['revision']} {report['verdict']} | PASS {c['PASS']} | FAIL {c['FAIL']} "
+            f"| NOT_RUN {c['NOT_RUN']} | regression {len(h['regressions'])} "
+            f"| recurrence {len(h['recurrences'])} | {report['motion']['state']}")
+
+
+def demo():
+    spec = read(Path(__file__).resolve().parents[1] / "examples" / "pilot.json")
+    plan = build(spec)
+    request = plan.request()
+    files = {"jobs.json": pretty(request)}
+    messages = []
+    for folder, fixed, rev, expected in [("regression", False, "r4", "HOLD"),
+                                         ("repaired", True, "r5", "PASS")]:
+        evidence = simulate(request, fixed)
+        report = evaluate(plan, evidence, rev)
+        require(report["verdict"] == expected, "unexpected demo result")
+        messages.append(summary(report))
+        files[folder + "/observations.json"] = pretty(evidence)
+        files.update({folder + "/" + name: text for name, text in bundle(report).items()})
+    return files, "SYNTHETIC / " + "\n".join(messages)
+
+
+def run(args):
+    if args.command == "motion":
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator="\n")
+        writer.writerow(("time", "position", "velocity", "acceleration"))
+        writer.writerows(motion(args.intervals))
+        return {"motion.csv": buffer.getvalue()}, "Normalized motion samples", 0
+    if args.command == "demo":
+        files, message = demo()
+        return files, message, 0
+    plan = build(read(args.spec))
+    if args.command == "plan":
+        request = plan.request()
+        # Compact output fits back through the strict reader.
+        return {"jobs.json": canonical(request).decode() + "\n"}, f"{len(plan.jobs)} cases / {plan.fingerprint}", 0
+    evidence = read(args.evidence)
+    if args.previous:
+        evidence = combine(read(args.previous), evidence)
+    report = evaluate(plan, evidence, label(args.revision))
+    return bundle(report), summary(report), 0 if report["verdict"] == "PASS" else 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python -m quality_engine")
+    parser.add_argument("--version", action="version", version=__version__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in [("demo", "run synthetic regression and repair"),
+                            ("plan", "generate jobs without answer keys"),
+                            ("check", "evaluate observed job results"),
+                            ("motion", "sample the cycloidal motion profile")]:
+        cmd = sub.add_parser(name, help=help_text)
+        cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name in ("plan", "check"):
+            cmd.add_argument("spec", type=Path)
+        if name == "check":
+            cmd.add_argument("evidence", type=Path)
+            cmd.add_argument("--previous", type=Path, help="earlier observations for the same plan")
+            cmd.add_argument("--revision", required=True, help="expected final build ID")
+        if name == "motion":
+            cmd.add_argument("--intervals", type=int, default=60)
+    args = parser.parse_args(argv)
+    target = args.out or Path("runs") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    try:
+        files, message, code = run(args)
+        write_new(target, files)
+        print(message)
+        print(f"Output: {target}")
+        return code
+    except (ValueError, TypeError, OSError, RecursionError) as err:
+        print(f"ERROR: {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
