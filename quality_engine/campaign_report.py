@@ -209,7 +209,22 @@ def render(report):
                          f"오경고 {settings['control_flags']}건 · 설정 목표 {settings['decided_percent']}%")
             history = settings.get('history')
             if history:
-                if 'selected_bins' in history:
+                if 'current_scope' in history:
+                    choice = history['selection']
+                    note += (f"<br>선택한 이력 {choice['selected']+1} / {len(choice['periods'])}개"
+                             f" · 검산 시점 {history['probe_at']} · 별도 대조 시점 {history['controls']}"
+                             f" · 평가 시점 {history['as_of']}")
+                    if history['differences']:
+                        labels = dict(release='구현',inputs='입력 구조',contract='업무 기준',sensor='점수 함수')
+                        names = ', '.join(labels[k] for k in history['differences'])
+                        note += f"<br>{names} 변경으로 권고 보류 · 새 검산과 대조 필요"
+                    elif history['reason']=='expired_labels':
+                        note += ' · 라벨 사용 기한 경과로 보류'
+                    elif history['reason']=='insufficient_probe':
+                        note += ' · 검산 표본이 부족해 보류'
+                    elif history['prior']:
+                        note += ' · 독립 표본으로 재검산'
+                elif 'selected_bins' in history:
                     bins = history['selected_bins']
                     sources = ' · '.join(f"이력 {i+1}에서 {bins.count(i)}개"
                                         for i in range(len(history['periods'])))
@@ -237,7 +252,7 @@ def render(report):
                         note += ' · 검산 결과와 충돌해 보류'
                     elif history['reason']=='insufficient_probe':
                         note += ' · 검산 표본이 부족해 보류'
-                if history['expired']:
+                if history.get('expired'):
                     note += ' · 라벨 사용 기한 경과로 보류'
                 if review['reasons'].get('unsupported_controls'):
                     note += ' · 정상 대조 근거 부족으로 보류'

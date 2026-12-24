@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "review-unmarked",
+    "seed": 913,
+    "budget": 88,
+    "policy": "legacy7"
+  },
+  "checksum": "6b4a17e676d8e839ded571c45f515f58c789e6e50ef91c7338b1679d4020f4f0"
+}

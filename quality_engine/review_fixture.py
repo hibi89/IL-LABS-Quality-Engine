@@ -96,3 +96,34 @@ def local_example(name,seed,policy,budget):
     request,adapter = example(seed,policy,budget)
     request.update(run_id=name,clock=6,adapter=name,revision='sensor-v4')
     return request,replace(adapter,name=name,version='sensor-v4',run=run,review=study)
+
+
+def current_example(name,seed,policy,budget):
+    from dataclasses import replace
+    from .advisory import from_current
+    from .current import Sample,Scope
+    from .drift import Panel
+    from .recurrence import prepare
+
+    def panel(t,n,reverse=False):
+        return Panel(t,[dict(id=f'rev{t}.{i}',score=.85 if i%2 else .15,
+                             label=bool(i%2)!=reverse) for i in range(n)])
+
+    def run(i,x):
+        return dict(value=int(x['a']),risk=.15 if x['a'] else .85)
+
+    def scope(revision):
+        return Scope.capture(release=revision,inputs=b'bits',contract=b'zero-v1',sensor=b'risk-v1')
+
+    archive = prepare([(panel(0,480,True),panel(1,480,True)),(panel(2,480),panel(3,480))],bins=2)
+    old = scope(b'prior')
+    current = old if name=='review-unmarked' else scope(b'changed')
+    args = 'current-v1',lambda y:y['risk'],archive
+    study = from_current(*args,Sample(panel(4,240),old),Sample(panel(5,1200),old),
+                         as_of=6,scope=lambda:current)
+    if name=='review-renewed':
+        study = from_current(*args,Sample(panel(6,240,True),current),Sample(panel(7,1200,True),current),
+                             as_of=8,scope=lambda:current,previous=study)
+    request,adapter = example(seed,policy,budget)
+    request.update(run_id=name,clock=study.history.as_of,adapter=name,revision='sensor-v5')
+    return request,replace(adapter,name=name,version='sensor-v5',run=run,review=study)

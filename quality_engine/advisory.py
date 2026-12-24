@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from . import drift as periods
-from . import local_calibration, recurrence
+from . import current, local_calibration, recurrence
 from .calibration import fit,metrics
 from .contracts import digest,label,number,require
 from .risk import Gate,calibrate_gate,decided_gate,triage
@@ -17,7 +17,8 @@ class Review:
     measure: object
     learner: dict
     gate: Gate
-    history: periods.History | recurrence.Selection | local_calibration.Routing | None = None
+    history: periods.History | recurrence.Selection | local_calibration.Routing | current.Checkpoint | None = None
+    scope: object = None
 
 
 def from_history(version,measure,training,controls,*,bins=5,minimum=10,decided_percent=None):
@@ -57,7 +58,23 @@ def from_local(version,measure,archive,probe,controls,*,as_of,max_age=7,minimum_
     return study
 
 
+def from_current(version,measure,archive,probe,controls,*,as_of,scope,previous=None):
+    """The trusted, local scope reader is called again when planning and when scoring."""
+    require(callable(scope),'missing evaluation scope')
+    if previous is not None:
+        require(type(previous) is Review and type(previous.history) is current.Checkpoint
+                and previous.version==version,'invalid previous assessment')
+        previous = previous.learner,previous.gate,previous.history
+    model,gate,record = current.calibrate(archive,probe,controls,as_of=as_of,
+                                          target=scope(),previous=previous)
+    study = Review(version,measure,model,gate,record,scope)
+    describe(study)
+    return study
+
+
 def _period_module(history):
+    if type(history) is current.Checkpoint:
+        return current
     if type(history) is local_calibration.Routing:
         return local_calibration
     return recurrence if type(history) is recurrence.Selection else periods
@@ -76,6 +93,11 @@ def describe(study):
     require(isinstance(gate,Gate) and gate.conditional and gate.learner==digest(study.learner),
             'inconsistent controls or learner')
     extra = {}
+    if type(study.history) is current.Checkpoint:
+        require(callable(study.scope) and study.scope()==study.history.target,
+                'revision changed since calibration')
+    else:
+        require(study.scope is None,'unbound revision reader')
     if study.history is not None:
         _period_module(study.history).validate(study.history,gate,study.history.as_of)
         if type(study.history) is recurrence.Selection:
@@ -126,9 +148,14 @@ def review(study,spec,observations):
         known.update(study.history.earlier_ids)
     if any(digest(key) in known for key in seen):
         return dict(status='HOLD',reason='overlapping_samples')
-    result = (triage(study.learner,study.gate,items) if study.history is None else
-              _period_module(study.history).apply(study.learner,study.gate,study.history,
-                                                  items,at=study.history.as_of))
+    if study.history is None:
+        result = triage(study.learner,study.gate,items)
+    else:
+        kwargs = dict(at=study.history.as_of)
+        if type(study.history) is current.Checkpoint:
+            kwargs['target'] = study.scope()
+        result = _period_module(study.history).apply(study.learner,study.gate,study.history,
+                                                     items,**kwargs)
     require(describe(study)==spec,'review changed while scoring')
     estimates = result['guarded']
     counts = Counter({k:0 for k in ('positive','negative','held')})
