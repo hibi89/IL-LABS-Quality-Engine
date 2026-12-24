@@ -56,11 +56,22 @@ def demo():
 
 
 def run(args):
-    if args.command == "context":
+    if args.command == "claims":
+        from .logic import analyze
+        items = read(args.pairs)
+        require(isinstance(items,list) and 0 < len(items) <= 1000, "expected 1..1000 claims")
+        for x in items:
+            require(isinstance(x,dict) and set(x) in ({"claim"},{"claim","evidence"}) and
+                    all(isinstance(v,str) and v.strip() and len(v)<=4096 for v in x.values()),
+                    "use claim and optional evidence strings of 1..4096 characters")
+        rows = [analyze(x["claim"],x.get("evidence")) for x in items]
+        return {"claims.json":pretty(dict(scope="advisory_only",rows=rows))}, f"{len(rows)} claims", 0
+    if args.command in ("context","logic"):
         from dataclasses import asdict
         from .context import ContextModel
         training, observations = read(args.training), read(args.observations)
-        model = ContextModel(training)
+        from .logic import LogicModel
+        model = (LogicModel if args.command == "logic" else ContextModel)(training)
         require(isinstance(observations,list) and 0 < len(observations) <= 1000,
                 "expected 1..1000 observations")
         require(len(training)*len(observations)*max(1,len(model.languages)) <= 250000,
@@ -69,7 +80,7 @@ def run(args):
         report = dict(scope="advisory_only", rules=[asdict(r) for r in model.rules],
                       language_fields=sorted(model.languages), rows=findings)
         count = sum(bool(x["alerts"]) for x in findings)
-        return {"context.json":pretty(report)}, f"{count} flagged rows (advisory)", 0
+        return {args.command+".json":pretty(report)}, f"{count} flagged rows (advisory)", 0
     if args.command == "discover":
         from dataclasses import asdict
         from .discover import discover, audit
@@ -110,12 +121,16 @@ def main(argv=None):
     for name, help_text in [("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
+                            ("logic", "check event and snapshot consistency"),
+                            ("claims", "compare event claims to optional independent evidence"),
                             ("context", "check prose and structured relationships"),
                             ("discover", "learn relationships from clean JSON and flag deviations"),
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
-        if name in ("discover", "context"):
+        if name == "claims":
+            cmd.add_argument("pairs", type=Path)
+        if name in ("discover", "context", "logic"):
             cmd.add_argument("training", type=Path)
             cmd.add_argument("observations", type=Path)
         if name in ("plan", "check"):

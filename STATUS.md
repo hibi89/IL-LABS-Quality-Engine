@@ -32,3 +32,7 @@
 ### 2026-12-24 KST · feature/context-signals
 
 기준 feature/auto-relations @ fdfebb39d269d585a40497165963f6a23c39b886. context 명령에서 주변 필드와 문장 유사도를 비교한다. 기존 discover와 check 판정은 유지한다. 로컬 compileall, unittest 45개, demo, SQLite 16건을 확인했다. 자유 문장의 사실성은 보증하지 않는다. 다음 검증은 별도 작성자의 처음 보는 표현과 문맥을 대상으로 한다. 독립 검수와 배포는 미실행이다.
+
+### 2026-12-24 KST · feature/event-logic
+
+기준 feature/context-signals @ f38669514a3f7a0405355652d6244cec0d78cb0e. logic, claims 명령과 로컬 입력 변경 실험 API를 추가했다. 로컬 compileall, unittest 54건, demo, SQLite 16건을 확인했다. 독립 검수 및 운영 배포는 미실행이다. 기존 check와 context 판정은 유지했다. 다음 검토에서는 생략된 주어, 중첩 조건, 복수 원인과 시간 범위의 예외를 별도 표본으로 검증한다.
