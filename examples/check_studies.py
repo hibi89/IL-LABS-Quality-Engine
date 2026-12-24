@@ -158,3 +158,11 @@ if __name__=='__main__':
     directory = ROOT/'QE15-011'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE15-011',len(measurements),match(directory/'summary.csv',limits_summary(measurements)))
+
+    from .ordered_writes import summary as order_summary
+    from quality_engine.contracts import read
+    directory = ROOT/'QE14-003'
+    measurements = list(table(directory/'pairs.csv'))
+    traces = read(directory/'traces.json')
+    print('QE14-003', len(measurements), match(directory/'summary.csv',
+                                              order_summary(measurements, traces)))

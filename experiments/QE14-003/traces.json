@@ -1,0 +1,1322 @@
+{
+  "atomic": [
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "atomic-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": []
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "2c308aa92dfba0af9d4c61fd71b11cfae7e78f832357c4545ed1c68f0fa11682",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "atomic-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "af59155b593e6e93b3da947684496a91550c15f9711a44d5d99d430463281e28",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "atomic-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "d16da028aded66a6c958f060846a748fbf1dd5c2936963b3c7086d459550af6b",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "atomic-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "5d43830dd1b5779320ce71c25764f181d976f864fc98c3ad3c52e07d7251d0a6",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "atomic-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "c7b7d9ec2481d9a0db21d964cd21e15bffbf98e3e46223f20dcbcbb0f9595a6c",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "atomic-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": []
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "4dca8c0a8b87a7198e00867b486d2a4b258660cc8ebcdffa493104ca468163ae",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    }
+  ],
+  "stale": [
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "stale-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": []
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "18fd13f0e63c38375926ca16cb65e0b19f5ee3b91971c03199aa2274a5a27760",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "stale-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "b325270e2c2162cc8ebaf5a3f66c01cd69c3cdc1576c07ed0a39eec4d649e7ad",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "stale-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "f3f578ef6c134e53d480794d6fa05a0ec47d6c1d2c8e83d8c24c753eae5c76b6",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "stale-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "00fe4637d92c562e364cbd145b33809c2233b41aae50ec42a2b8b381490c7960",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "stale-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 19,
+          "state": {
+            "total": 19,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "7a58864448c5ddcfde0fb728a67cefcdecc55ac9a2582d72594b181f0b45e2e7",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "stale-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": []
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 22,
+          "state": {
+            "total": 22,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 24,
+          "state": {
+            "total": 24,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "b8a7cb44338f9afde3501a856fa26252ac1b3ae8c296d583fe2de2798f61afad",
+      "restored": true,
+      "verdict": "PASS",
+      "status": "PASS",
+      "reason": "declared_oracle"
+    }
+  ],
+  "double": [
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "double-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 21,
+          "state": {
+            "total": 21,
+            "pending": []
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 21,
+          "state": {
+            "total": 21,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 31,
+          "state": {
+            "total": 31,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "8f8e858874222b5a435321b3d9f5c391f1933f20388db89594a8c05caeb1c67d",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "double-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 21,
+          "state": {
+            "total": 21,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 31,
+          "state": {
+            "total": 31,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "afaaaea4241521d34cbb17e5d28bf107504df902f4b93550dc66fd43d073f59f",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "double-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 27,
+          "state": {
+            "total": 27,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 31,
+          "state": {
+            "total": 31,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "13f9a87cf627acef20e612db7ed788d03f4c50b91ef313a9ae145951e786b8b2",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "double-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 21,
+          "state": {
+            "total": 21,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 31,
+          "state": {
+            "total": 31,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "f720968195be6b0bd7519750aebfb64160ec76e02f4317e84ba9b6331fd5b3be",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "double-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 27,
+          "state": {
+            "total": 27,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 31,
+          "state": {
+            "total": 31,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "c1826992e0c5ee356c42524268bf0a47eaa9725b777e7ce694db0f4e7298354e",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    },
+    {
+      "initial": {
+        "total": 17,
+        "pending": []
+      },
+      "revision": "double-v1",
+      "trace": [
+        {
+          "at": 10,
+          "event": [
+            "read",
+            "B"
+          ],
+          "status": "ok",
+          "value": 17,
+          "state": {
+            "total": 17,
+            "pending": [
+              "B"
+            ]
+          }
+        },
+        {
+          "at": 11,
+          "event": [
+            "commit",
+            "B"
+          ],
+          "status": "ok",
+          "value": 27,
+          "state": {
+            "total": 27,
+            "pending": []
+          }
+        },
+        {
+          "at": 12,
+          "event": [
+            "read",
+            "A"
+          ],
+          "status": "ok",
+          "value": 27,
+          "state": {
+            "total": 27,
+            "pending": [
+              "A"
+            ]
+          }
+        },
+        {
+          "at": 13,
+          "event": [
+            "commit",
+            "A"
+          ],
+          "status": "ok",
+          "value": 31,
+          "state": {
+            "total": 31,
+            "pending": []
+          }
+        }
+      ],
+      "calls": 4,
+      "evidence": "193083c8519829e4a3cab6468ac92ce7ecd465c781bbf7c4cd8c99960c01bf59",
+      "restored": true,
+      "verdict": "FAIL",
+      "status": "FAIL",
+      "reason": "declared_oracle"
+    }
+  ]
+}
