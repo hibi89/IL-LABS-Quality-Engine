@@ -28,7 +28,7 @@ class Neighborhood:
             order.insert(k,mask)
             self.calls += 1
 
-    def update(self,j,m,status,records,multiple,step):
+    def update(self,j,m,status,records,multiple,step,*,declared_rejection=False):
         if self.state not in ('waiting','checking','concentrate'):
             return False
         before = self.state
@@ -36,7 +36,7 @@ class Neighborhood:
             self.state = 'repeated'
         elif status.startswith('error:'):
             self.origins[j] = m
-        elif status!='ok':
+        elif status!='ok' and not (declared_rejection and status=='rejected'):
             self.state = 'unavailable'
         if self.state in ('unavailable','repeated'):
             self.probes.clear()

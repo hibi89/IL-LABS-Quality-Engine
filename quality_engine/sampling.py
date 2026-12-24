@@ -9,7 +9,7 @@ from .adaptive import adaptive, _patterns
 from .interactions import order, rotate
 from .neighbors import Neighborhood, SecondLook
 from .census import Census
-from .confirmation import Confirmation
+from .confirmation import Confirmation, Eligible
 
 BASES = (2,3,5,7,11,13,17,19,23,29,31,37)
 METHODS = ('random','pairwise','rotation','unrotated','halton','orthogonal',
@@ -184,7 +184,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     second = None if contrast is None else SecondLook(n, d, seed, contrast)
     if census is not None and (sweep != 8 or neighbors != d or second is not None):
         raise ValueError('census needs an exclusive full-neighborhood sweep of eight')
-    rule = Confirmation if census in Confirmation.designs else Census
+    rule = (Eligible if census in Eligible.designs else
+            Confirmation if census in Confirmation.designs else Census)
     search = None if census is None else rule(n, d, budget, seed, census, proposals)
     limit = min(1 << d, max((budget+n-1)//n, 32))
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
@@ -275,7 +276,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         if not multiple and ((diversity and len(types[j])>1) or complex_blocks):
             multiple = True
             rebalance = True
-        if guard and guard.update(j,m,status,records,multiple,step+1):
+        if guard and guard.update(j,m,status,records,multiple,step+1,
+                                  declared_rejection=bool(search and search.allow_rejection)):
             rebalance = True
         if search and search.update(j, m, status, records, step+1, bool(guard.probes)):
             rebalance = True

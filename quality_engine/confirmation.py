@@ -86,7 +86,8 @@ class Confirmation(Census):
         elif self.mode!='no-confirm' and len(singles)>=2:
             if self.chosen is None:
                 self.chosen = max(singles,key=lambda j:len(records[j]))
-            return self.chosen,None,'confirm'
+            if self.chosen in singles:
+                return self.chosen,None,'confirm'
         if opened:
             j = opened[0] if self.mode=='no-spread' else min(opened,key=lambda j:len(records[j]))
             return self._spread(j,records)
@@ -94,7 +95,7 @@ class Confirmation(Census):
 
     def update(self,j,mask,status,records,step,checking):
         if (not self.stop and self.single_at is None and len(records[j])==self.size
-                and ((status=='ok' and self.counts[j]==1) or
+                and self.supports(j) and ((self.terminal(status) and self.counts[j]==1) or
                      (status.startswith('error:') and self.counts[j]==0))):
             self.single_at,self.single_block = step,j
         return super().update(j,mask,status,records,step,checking)
@@ -102,3 +103,30 @@ class Confirmation(Census):
     def summary(self):
         return dict(super().summary(),single_at=self.single_at,single_block=self.single_block,
                     chosen=self.chosen,paid_confirm=self.paid['confirm'])
+
+
+class Eligible(Confirmation):
+    """Explicitly declared, final rejections affect eligibility, never the verdict."""
+    designs = ('eligible','isolate')
+    allow_rejection = True
+
+    def __init__(self,n,*args):
+        super().__init__(n,*args)
+        self.rejections = [0]*n
+        self.accepted = [0]*n
+
+    def update(self,j,mask,status,records,step,checking):
+        self.rejections[j] += int(status=='rejected')
+        self.accepted[j] += int(status=='ok')
+        return super().update(j,mask,status,records,step,checking)
+
+    def supports(self,j):
+        # Called only after the entire block has been observed.
+        return self.accepted[j]>0 and (self.mode!='isolate' or not self.rejections[j])
+
+    def summary(self):
+        def excluded(j):
+            return None if j is None else self.rejections[j]
+        return dict(super().summary(),rejected=sum(self.rejections),
+                    empty_rejected=excluded(self.clean),single_rejected=excluded(self.single_block),
+                    fully_rejected=sum(r==self.size for r in self.rejections))

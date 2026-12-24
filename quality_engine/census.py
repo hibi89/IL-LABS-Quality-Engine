@@ -13,6 +13,7 @@ MODES = ('census', 'without-empty', 'without-cover', 'without-audit',
 class Census:
     designs = MODES
     project_extra = True
+    allow_rejection = False
 
     def __init__(self, n, d, budget, seed, mode, propose):
         if mode not in self.designs:
@@ -77,6 +78,12 @@ class Census:
             order.insert(k, mask)
         self.paid[kind] += 1
 
+    def terminal(self, status):
+        return status=='ok' or (self.allow_rejection and status=='rejected')
+
+    def supports(self, j):
+        return True
+
     def update(self, j, mask, status, records, step, checking):
         """Called after paying. A proposal on the last step costs nothing."""
         before = self.pending
@@ -90,10 +97,10 @@ class Census:
                 self.repeat_at = step
             if self.counts[j] == 3:
                 self.stop = 'broad'
-        elif status != 'ok':
+        elif not self.terminal(status):
             self.stop = 'unavailable'
         elif (self.empty_at is None and not self.counts[j]
-              and len(records[j]) == self.size):
+              and len(records[j]) == self.size and self.supports(j)):
             self.clean, self.empty_at = j, step
         if self.stop:
             self.stop_at = step
