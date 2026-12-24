@@ -1,8 +1,8 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-## 재개 2차 · QE15-014
+## 재개 2차 · 구간별 시점 검산
 
-현행 엔진 [67aca98](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67aca9806b646b8e2508905920ff388dda1161db). 351개 회귀와 SQLite 16건을 통과했다. [전수 확인](docs/CENSUS.md), [거절 분리](docs/DOMAIN.md), [시점별 이력 선택](docs/DRIFT.md)을 포함한 24개 저장 시험을 다시 집계했다. 검산 시점의 국소 변화와 거절이 섞인 한 점 손실이 남았다. QE17-010 등록과 다음 작업을 확인한다. 그 아래는 앞선 검증 이력이다.
+현행 엔진 [2fa6c12](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2fa6c12d7017cf5d73b37788d6aa30b658c3a59c). 362개 회귀와 SQLite 16건 통과, [거절 분리](docs/DOMAIN.md)와 [구간 선택](docs/LOCAL_CALIBRATION.md)을 포함해 25개 시험을 재집계했다. 다음은 QE15-015와 QE17-011 등록이다. 전수 근거와 보류는 그대로 유지한다. 그 아래는 앞선 검증 이력이다.
 
 
 ## 재개 2차 · 전수 블록과 겹치는 수정

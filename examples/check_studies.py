@@ -212,3 +212,8 @@ if __name__=='__main__':
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE15-014',len(measurements),match(directory/'summary.csv',domain_summary(measurements)))
     del measurements
+
+    from .local_study import summary as local_summary
+    directory = ROOT/'QE17-010'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE17-010',len(measurements),match(directory/'summary.csv',local_summary(measurements)))
