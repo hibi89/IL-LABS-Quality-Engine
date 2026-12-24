@@ -162,7 +162,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m quality_engine")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in [("campaign", "run or resume the trusted offline audit example"),
+    for name, help_text in [("exchange", "request the next local observation without executing software"),
+                            ("campaign", "run or resume the trusted offline audit example"),
                             ("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
@@ -176,6 +177,9 @@ def main(argv=None):
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name == "exchange":
+            cmd.add_argument("spec",type=Path)
+            cmd.add_argument("--answer",type=Path)
         if name == "campaign":
             cmd.add_argument("--resume",action="store_true")
             cmd.add_argument("--request",type=Path,help="SOVIA v1 local request")
@@ -209,6 +213,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     target = args.out or Path("runs") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     try:
+        if args.command == "exchange":
+            from .exchange import advance
+            require(args.out is not None,'exchange requires an explicit run folder')
+            result = advance(read(args.spec),target,read(args.answer) if args.answer else None)
+            if result['status']=='PAUSED':
+                print(f"PAUSED | {target / 'jobs' / (str(result['next_job']['index'])+'.json')}")
+                return 3
+            print(f"{result['status']} | {target / 'final'}")
+            return 1 if result['status']=='HOLD' else 0
         if args.command == "campaign":
             return campaign_cli(args,target)
         files, message, code = run(args)

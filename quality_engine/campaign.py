@@ -228,17 +228,20 @@ def _execute(adapter, spec, designs, log):
                 not_run=len(designs)*(1<<req['dimension'])-len(cases))
 
 
-def audit(request, adapter, folder, *, resume=False, stop_after=None):
+def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_tip=None):
     spec,designs = plan(deepcopy(request),adapter)
     with journal(folder,spec,resume=resume,stop_after=stop_after) as log:
+        require(expected_tip is None or expected_tip==log.tip,'stale evidence prefix')
         common = dict(schema=1,run_id=request['run_id'],plan_id=log.identity,
                       revision=request['revision'],policy=request['policy'],graph=spec['graph'],
                       transfer=spec['transfer'],release='NOT_AUTHORIZED',independent='NOT_RUN')
         try:
             result = _execute(adapter,spec,designs,log)
-        except Pause:
+        except Pause as paused:
+            phase, next_input = paused.args
+            next_job = dict(phase=phase,index=log.index+1,request=next_input)
             return dict(**common,status='PAUSED',reason='call_boundary',costs=log.costs(),
-                        evidence_id=log.tip)
+                        evidence_id=log.tip,next_job=next_job)
         result.update(common,costs=log.costs(),evidence_id=log.tip)
         result['result_id'] = log.finish(result)
         return result

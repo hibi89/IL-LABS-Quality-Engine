@@ -47,3 +47,23 @@ print(result["status"], result["costs"])
 - sources에는 검토 가능한 모듈명과 코드 문자열, provenance에는 읽기·쓰기·호출 기록을 줍니다. 분석기는 파싱만 수행합니다. 동적 호출과 외부 의존은 미확정입니다. 후보 코드를 시험할 때는 Candidate에 검토한 파일·수정본·고정 시험과 별도 runner를 넘깁니다. 자세한 연결은 quality_engine/local_demo.py를 참고하세요.
 - SQLite와 plan.json에는 실제 입력·원문·관측이 남을 수 있습니다. 접근이 제한된 로컬 폴더에만 보관하고 공개 저장소에 넣지 마세요. 모델 요약에는 원본을 보관하지 않습니다. 지문을 익명화나 인증으로 간주하지 마세요. 엔진은 OS 격리, 외부 부작용 차단, 실행 시간 제한을 제공하지 않습니다. 상태·시계·초기화·정리와 실제 격리는 어댑터 책임입니다.
 - 상태가 바뀌는 시험은 scenarios.exercise에서 별도 상태 인스턴스와 제어 시계를 씁니다. relations.infer의 교차 표본, calibration.evaluate의 독립 라벨은 별도의 실험 API입니다. 생성한 가설은 단독으로 자동 차단에 사용하지 않습니다.
+
+## 다른 로컬 프로그램과 파일로 연결하기
+
+Python 콜백을 같은 프로세스에 둘 수 없다면 exchange 예제를 사용합니다. 명세에는 버전, 기준 입력, 시드, 예산, 상태와 시계를 넣습니다. 실행 프로그램의 경로나 명령은 넣지 않습니다. 이 연결은 상태 초기화가 가능한 신뢰된 로컬 시험을 전제로 합니다.
+
+```powershell
+$run = "runs/offline"
+python -m quality_engine exchange examples/exchange.json --out $run
+while ($LASTEXITCODE -eq 3) {
+    $job = Get-ChildItem "$run/jobs/*.json" | Sort-Object { [int]$_.BaseName } | Select-Object -Last 1
+    $answer = "$run/observed-$($job.BaseName).json"
+    python -m examples.offline $job.FullName $answer
+    if ($LASTEXITCODE -ne 0) { throw "관측 생성 실패" }
+    python -m quality_engine exchange examples/exchange.json --out $run --answer $answer
+}
+```
+
+이 예제에서는 두 스위치가 모두 켜진 경우 예외를 반환합니다. 최종 결과는 HOLD이며 예외 재현이 확인돼도 업무상 확정 결함으로 자동 분류하지 않습니다. 재개할 때 응답이 이미 있다면 그 파일로 --answer를 실행합니다. 같은 요청의 답을 다시 만들 필요가 없습니다.
+
+실제 연결에서는 examples.offline 대신 직접 검토한 프로그램에서 job.payload.request의 index와 input만 사용합니다. 응답은 exchange.reply(job, outcome)으로 만듭니다. 정상은 {"status":"ok","value":{"result":1}}, 명시적 거절은 {"status":"rejected"}, 실행 예외와 시간 초과는 status에 error 또는 timeout을 지정합니다. 관측을 얻지 못했다면 응답을 만들지 않고 중지합니다. 다음 요청에는 이전 관측 지문이 포함돼 과거 답변을 다른 단계에 넣을 수 없습니다. 한 번에 한 건씩 주고받으며 재개마다 앞부분을 다시 계산하므로 대량 시험은 Python API를 권장합니다. 파일 교환 경로는 업무 오라클·사본 검증을 호출하지 않습니다. 검증에 필요한 추가 정보는 외부 판정기에 보관하세요.

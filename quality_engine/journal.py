@@ -70,7 +70,7 @@ class Journal:
         if self.completed or self.index>=self.limit:
             raise Diverged('unexpected call or budget exceeded')
         if self.stop_after is not None and self.new>=self.stop_after:
-            raise Pause()
+            raise Pause(phase,request)
         with self.db:
             self._header(pending=key)
         start,cpu = perf_counter_ns(),process_time_ns()

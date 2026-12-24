@@ -1,0 +1,7 @@
+{
+  "schema": 1, "run_id": "offline", "adapter": "file-v1",
+  "revision": "sample-v1", "policy": "legacy7",
+  "seed": 812, "dimension": 2, "count": 1,
+  "rows": [{"left": false, "right": false}],
+  "clock": 0, "state": "empty", "budget": 12, "screen": 4
+}
