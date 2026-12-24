@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "pair-reuse",
+    "seed": 812,
+    "budget": 96,
+    "policy": "legacy7"
+  },
+  "checksum": "83bda9de7dc285c4d23e4e8aa7fbe0f14b4037ef38a6461d87c4169653fd9efc"
+}

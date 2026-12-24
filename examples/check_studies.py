@@ -112,3 +112,7 @@ if __name__=='__main__':
     directory = ROOT/'QE13-004'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE13-004',len(measurements),match(directory/'summary.csv',summary(measurements)))
+    from .reuse import summary as costs
+    directory = ROOT/'QE16-006'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE16-006',len(measurements),match(directory/'summary.csv',costs(measurements)))

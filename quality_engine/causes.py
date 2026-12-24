@@ -6,9 +6,11 @@ from .contracts import canonical, digest, require
 from .dependencies import impact
 
 
-def reduce_case(test, control, failure, *, budget, scope, graph=None):
+def reduce_case(test, control, failure, *, budget, scope, graph=None, _negative=None):
     """test(case) returns True for the SAME failure, False for a negative control,
     None for unavailable evidence. Each trial must start in the same isolated state.
+    _negative is an internal lookup scoped to one deterministic campaign. It may
+    certify a subset only. Control, initial failure and final replay always run.
     """
     require(type(budget) is int and 3<=budget<=8192,'reserve control, original and replay')
     require(isinstance(scope,dict) and set(scope)=={'revision','clock','state','oracle'},
@@ -26,12 +28,18 @@ def reduce_case(test, control, failure, *, budget, scope, graph=None):
         raise ValueError('use paired objects or an empty control and event list')
     require(len(items)<=256,'split large cases')
     scope_id = digest(scope)
-    log, cache = [], {}
+    log, cache, reused = [], {}, []
     def observe(changes, phase):
         case = build(changes)
         key = digest([scope_id,case])
         if phase=='shrink' and key in cache:
             return cache[key]
+        if phase=='shrink' and _negative is not None:
+            reference = _negative(case)
+            if reference is not None:
+                reused.append(dict(changes=list(changes),case_id=key,evidence=reference))
+                cache[key] = False
+                return False
         if len(log)>=budget-int(phase!='replay'):
             return None
         try:
@@ -46,6 +54,7 @@ def reduce_case(test, control, failure, *, budget, scope, graph=None):
         nodes = ['input:'+k for k in best if isinstance(k,str) and graph and 'input:'+k in graph['nodes']]
         return dict(reason=reason,case=build(best),changes=list(best),minimality=minimality,
                     calls=len(log),scope=scope_id,trials=log,
+                    **({'reused':reused} if _negative is not None else {}),
                     impact=impact(graph,nodes) if nodes else None)
     base = observe([], 'control')
     if base is not False:
@@ -69,7 +78,7 @@ def reduce_case(test, control, failure, *, budget, scope, graph=None):
             if success:
                 break
             certain &= not pending
-            if len(log)>=budget-1 and size<len(items)-1:
+            if _negative is None and len(log)>=budget-1 and size<len(items)-1:
                 certain = False
                 break
         if certain:

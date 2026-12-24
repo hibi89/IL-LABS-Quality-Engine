@@ -41,7 +41,7 @@ def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
-    if name in ('pair-declared','pair-inferred'):
+    if name in ('pair-declared','pair-inferred','pair-reuse'):
         from .equivalence import Equivalence
         spec = request(seed,policy,budget) | dict(adapter=name,run_id='pair-demo',dimension=6,
             count=1,rows=[dict.fromkeys([*'abcde','reverse'],False)],screen=64)
@@ -54,7 +54,7 @@ def registered(name,seed=812,policy='legacy7',budget=64):
         known = name=='pair-declared'
         checks = Equivalence(('reverse',) if known else (),infer=not known,reserve=24)
         return spec,Adapter(name,'order-v1','permutation-v1' if known else 'unspecified',
-                            total,pairs=checks)
+                            total,pairs=checks,reuse_controls=name=='pair-reuse')
     if name=='review-study':
         from .review_fixture import example
         return example(seed,policy,budget)

@@ -87,3 +87,5 @@ QE15-009 · python -B -m examples.check_studies. 이웃 확인 중 중단 후 �
 QE17-006/20-006 · 보정 점수와 명세를 분리했다. examples/review.json의 명세와 점수 반전은 tests.test_advisory에서 대조한다.
 
 QE13-004 / QE16-005 / QE20-007 · examples/pair.json과 declared.json의 동등성 실험을 같은 탐색으로 실행한다. 전자는 미확인 추정, 후자는 명시한 관계다. 66회에 중단하면 쌍 중 한 입력만 실제 호출한 상태다. 같은 장부로 복원 후 75회 및 verify-run을 확인한다.
+
+QE16-006 · 같은 실행의 음성 대조 재사용은 명시한 결정적 어댑터에만 허용한다. examples/reuse.json과 pair.json을 대조한다. 64회 탐색 이후 재현 지출과 총비용을 구분한다.

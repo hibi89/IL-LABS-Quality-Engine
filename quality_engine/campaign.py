@@ -78,6 +78,7 @@ class Adapter:
     reproduce_limit: int = 1
     review: advisory.Review | None = None
     pairs: equivalence.Equivalence | None = None
+    reuse_controls: bool = False
 
 
 def engine_id():
@@ -124,6 +125,7 @@ def plan(request, adapter):
     probes = intervention.design(rows,adapter.numeric_axes)
     require(len(probes)==adapter.numeric_axes,'insufficient controlled integer inputs')
     order = timeline.describe(adapter.workflow)
+    require(type(adapter.reuse_controls) is bool,'deterministic controls require a boolean setting')
     pairs = equivalence.describe(adapter.pairs,rows)
     maximum = (len(probes)*len(intervention.OFFSETS)+(order['reserve'] if order else 0)+
                (pairs['reserve'] if pairs else 0))
@@ -144,7 +146,7 @@ def plan(request, adapter):
                 budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
                 cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records),
-                review=advisory.describe(adapter.review),pairs=pairs)
+                review=advisory.describe(adapter.review),pairs=pairs,reuse_controls=adapter.reuse_controls)
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
 
@@ -200,7 +202,7 @@ def _matches(rule,ids):
     return rule in ids if ids else None
 
 
-def _shrink(target,adapter,spec,run,model,prior,budget):
+def _shrink(target,adapter,spec,run,model,prior,budget,controls):
     i,x = target.index,target.data
     confirmed = {digest(x):target.output_id}
     def check(row):
@@ -228,7 +230,11 @@ def _shrink(target,adapter,spec,run,model,prior,budget):
     req = spec['request']
     identity = [spec['oracle'],target.rule] if target.rule else spec['oracle']
     scope = dict(revision=req['revision'],state=req['state'],clock=req['clock'],oracle=identity)
-    minimum = reduce_case(check,req['rows'][i],x,budget=budget,scope=scope,graph=spec['graph'])
+    def negative(row):
+        return controls.get((i,digest(row)))
+    reuse = spec['reuse_controls'] and target.verdict=='FAIL'
+    minimum = reduce_case(check,req['rows'][i],x,budget=budget,scope=scope,graph=spec['graph'],
+                          _negative=negative if reuse else None)
     minimum.update(rule_id=target.rule,index=i,origin_id=digest(x),
                    signals=list(target.witnesses) if target.verdict=='CANDIDATE' else [])
     return minimum,confirmed
@@ -348,6 +354,12 @@ def _execute(adapter, spec, designs, log):
         elif verdict=='CANDIDATE' and (possible is None or linked and not possible.witnesses):
             possible = _Finding(verdict,i,x,s,flags,linked,digest(y),None)
     advisory.compare(review,cases)
+    controls = {}
+    if spec['reuse_controls']:
+        for case in cases:
+            if case['status']=='ok' and case['verdict']=='PASS':
+                controls[case['index'],case['input_id']] = dict(index=case['index'],
+                    inputs=[case['input_id']],observations=[case['observation_id']])
     minimum = proof = None
     reason = 'budget'
     if sequences:
@@ -371,7 +383,7 @@ def _execute(adapter, spec, designs, log):
         for position,target in enumerate(targets[:count]):
             # Keep at least three calls per remaining reproduction. Return unused calls.
             left = spec['budget']-log.index-spec['reserve']
-            item,confirmed = _shrink(target,adapter,spec,run,model,prior,left//(count-position))
+            item,confirmed = _shrink(target,adapter,spec,run,model,prior,left//(count-position),controls)
             attempts.append(item)
             attempted.add(target.rule)
             if minimum is None:

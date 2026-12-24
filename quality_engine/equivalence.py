@@ -106,6 +106,13 @@ def reproduce(report,settings,spec,designs,observations,run):
     changes = designs[target['block']]['changes']
     failing = point(anchor,changes,target['masks'][0])
     known = {digest(x):(s,digest(y)) for _,j,_,x,s,y,_ in observations if j==target['block']}
+    screened = {digest(x):digest([s,y]) for _,j,_,x,s,y,_ in observations
+                if s=='ok' and j==target['block']} if spec['reuse_controls'] else {}
+    def negative(x):
+        a,b = digest(x),digest({**x,field:changes[field]})
+        if a in screened and screened[a]==screened.get(b):
+            return dict(index=i,inputs=[a,b],observations=[screened[a],screened[b]])
+        return None
     traces = []
     def compare(x):
         y = {**x,field:changes[field]}
@@ -127,7 +134,8 @@ def reproduce(report,settings,spec,designs,observations,run):
                        reason='reproduced' if all(values) else 'unreproduced',
                        minimality='smallest_within_changes' if all(values) else 'unknown')
     else:
-        outcome = reduce_case(compare,anchor,failing,budget=settings['reserve']//2,scope=scope)
+        outcome = reduce_case(compare,anchor,failing,budget=settings['reserve']//2,scope=scope,
+                              _negative=negative if spec['reuse_controls'] else None)
     # An unstable call anywhere in a proof precludes a minimality statement.
     if any(not t['stable'] for t in traces):
         outcome.update(reason='unstable',minimality='unknown')

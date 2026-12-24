@@ -168,6 +168,14 @@ def render(report):
             note = '입력 중복 또는 이력 겹침으로 참고 점수 산출을 보류했습니다.'
         detail += ('<section><h2>점수와 명세 대조</h2><p>'+note+'</p>'
                    '<small>탐색에서 관측한 입력 기준입니다. 점수는 원본 판정이나 수정 검증을 바꾸지 않습니다.</small></section>')
+    pair_minimum = (paired or {}).get('reproduction') or {}
+    saved = sum(len(item.get('reused',[])) for item in
+                [minimal,pair_minimum,*report.get('additional_minima',[])])
+    if saved:
+        avoided = saved+len(pair_minimum.get('reused',[]))
+        detail += (f'<section><h2>다시 사용한 대조 관측</h2><p>부분집합 {saved}개 · '
+                   f'입력 {avoided}건</p><small>같은 실행에서 일치한 대조만 사용했습니다. '
+                   '기준 대조, 처음 관측한 실패와 최종 재현은 다시 실행했습니다.</small></section>')
     note = reasons.get(report.get('reason'),explanation[state])
     baseline = report.get('baseline',[])
     if state!='PAUSED' and baseline and report.get('reason')!='baseline_unavailable':
