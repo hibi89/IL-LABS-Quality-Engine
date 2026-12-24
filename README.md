@@ -2,6 +2,22 @@
 
 [Persistent 개발 시작](START_HERE.md) · [최종설계](MASTER_PLAN.md) · [다음 작업](NEXT_ACTIONS.md)
 
+## 자율 탐색과 수정 검증을 처음 실행할 때
+
+[빠른 설치와 로컬 연결](docs/CAMPAIGN.md) · [현재 단계와 성능 한계](STATUS.md) · [새 사본 검증](docs/VALIDATION.md) · [개발 인계](HANDOFF.md)
+
+Python 3.11 이상에서 아래 세 줄을 차례로 실행합니다. 원본의 정원 경계 실패를 재현하고, 별도 사본에서 동일 시험으로 수정 효과를 확인합니다. 기존 실행 폴더를 덮어쓰지 않도록 새 경로를 지정하세요.
+
+```powershell
+python -B -m quality_engine campaign --request examples/sovia.json --out runs/quota --stop-after 31
+python -B -m quality_engine campaign --out runs/quota --resume
+python -B -m quality_engine verify-run runs/quota
+```
+
+31회에 PAUSED(3), 55회에 원본 HOLD(1), 장부 검산 VERIFIED(0)가 의도한 결과입니다. `runs/quota/final/report.html`에서 원본 실패와 사본 검증을 나누어 확인하세요. 기본 정책은 7단계입니다. 예제는 선택형 hull15를 지정합니다. 자체 검증은 원본 자동 수정이나 출시를 승인하지 않습니다.
+
+## 고정 회귀 검사
+
 **이번 수정에서 무엇이 좋아졌고, 어떤 오류가 다시 생겼을까?**
 
 AI와 함께 개발할 때 같은 시험 계획을 여러 판본에 적용하고, 실패·재발·증거 누락을 사례 ID로 추적하는 로컬 검수 도구입니다. Python 표준 라이브러리만 사용합니다. 서버, API 키, 패키지 설치가 필요 없습니다.
