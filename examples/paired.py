@@ -36,6 +36,9 @@ def policy(key, observe, designs, d, calls, seed, products):
         rule = key[3:] if key[3:] in RULES else 'value'
         return sequential_screen(observe,designs,d,calls,seed,products,rule=rule,
                                  early=key!='10-fixed-size',spread=key!='10-local')
+    if key in ('group4','group8','group-auto'):
+        return sample(*args,diversity=True,hull=True,
+                      batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])
     if key=='15-serial':
         return sample(*args,serial=True)
     if key=='15-defer':
@@ -77,7 +80,7 @@ def labels(rep, n, d, mode, base):
     return faults
 
 
-def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS):
+def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False):
     n = len(designs)
     d = len(designs[0]['changes'])
     seed = 812+20*rep
@@ -112,7 +115,11 @@ def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CA
             def reach(percent):
                 count = (len(faults)*percent+99)//100
                 return times[count-1] if len(times)>=count else None
-            yield dict(rep=rep,mode=mode,d=d,method=key,budget=budget,total=len(faults),
+            extra = {}
+            if locality:
+                trace = result['trace']
+                extra['switches'] = sum(t[0]!=u[0] for t,u in zip(trace,trace[1:]))
+            yield dict(rep=rep,mode=mode,d=d,method=key,budget=budget,total=len(faults),**extra,
                        feasible=sum(bool(f[2]) for f in faults),found=len(times),
                        positive3=strata[0],mixed3=strata[1],mixed4=strata[2],exact=strata[3],
                        first=times[0] if times else None,at80=reach(80),at95=reach(95),

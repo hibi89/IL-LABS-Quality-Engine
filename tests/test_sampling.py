@@ -67,3 +67,28 @@ class Screens(TestCase):
         self.assertFalse(contradictory(points))
         points[2] = ('ok',())
         self.assertTrue(contradictory(points))
+
+    def test_grouping_preserves_clean_input_sets(self):
+        def ok(j,m):
+            return 'ok',(),()
+        for n,d in [(1,2),(5,3),(20,6),(6,9)]:
+            for budget in (1,n,max(1,n-1),n+1,3*n,min(8192,n*(1<<d))-1):
+                baseline = sample(ok,n,d,budget,seed=811)
+                for batch in (4,8,'adaptive'):
+                    r = sample(ok,n,d,budget,seed=811,batch=batch)
+                    self.assertEqual(sorted(baseline['trace']),sorted(r['trace']))
+                    self.assertEqual(baseline['per_block'],r['per_block'])
+        for batch in (False,0,17,1.0,'other'):
+            with self.assertRaises(ValueError):
+                sample(ok,4,4,48,batch=batch)
+
+    def test_grouping_releases_after_failure(self):
+        def observe(j,m):
+            return ('error:X',(),()) if j==0 else ('ok',(),())
+        for batch in (4,8,'adaptive'):
+            r = sample(observe,5,6,151,seed=9,batch=batch,hull=True)
+            self.assertEqual([row[0] for row in r['trace'][:2]],[0,1])
+            self.assertEqual(len(set(x[:2] for x in r['trace'])),151)
+            self.assertLess(r['per_block'][0],r['per_block'][1])
+            r = sample(observe,5,6,320,seed=9,batch=batch,hull=True)
+            self.assertEqual(r['per_block'],[64]*5)

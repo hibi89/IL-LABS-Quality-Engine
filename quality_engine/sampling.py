@@ -110,7 +110,7 @@ def contradictory(seen):
 
 
 def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
-           followup=8, focus=True, diversity=False, hull=False, serial=False):
+           followup=8, focus=True, diversity=False, hull=False, serial=False, batch=1):
     """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
     if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
             or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
@@ -118,6 +118,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         raise ValueError('invalid sampling plan')
     if type(serial) is not bool or serial and (not reclaim or hull or diversity):
         raise ValueError('serial requires a separate single-hit experiment')
+    if not (type(batch) is int and 1<=batch<=16 or batch=='adaptive') or (serial and batch!=1):
+        raise ValueError('invalid block batch')
     limit = min(1 << d, max((budget+n-1)//n, 32))
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
     records = [{} for _ in range(n)]
@@ -135,7 +137,16 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
             penalty = followup
             if (diversity or hull) and multiple and len(types[i])==1 and i not in complex_blocks:
                 penalty = 1.5
-        return len(records[i])*penalty, i
+        weight = len(records[i])*penalty
+        if batch==1 or batch=='adaptive' and first:
+            return weight,i
+        width = 8 if batch=='adaptive' else batch
+        if not first:
+            # Keep the exact same per-block prefixes when there is no failure.
+            quota = budget//n+int(i<budget%n)
+            if len(records[i])>=quota:
+                return (1<<d)+1,i
+        return weight//width,i
     pending = [(0,j) for j in range(n)]
     for step in range(budget):
         _, j = heapq.heappop(pending)
@@ -161,6 +172,7 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         flags = tuple(flags)
         seen[m] = status, summary
         trace.append((j,m,method,status,flags))
+        rebalance = batch!=1 and not first and status.startswith('error:')
         if status.startswith('error:'):
             first.setdefault(j,step+1)
             types[j].update(f for f in flags if f.startswith('error:'))
@@ -170,6 +182,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
             complex_blocks.add(j)
         if not multiple and ((diversity and len(types[j])>1) or complex_blocks):
             multiple = True
+            rebalance = True
+        if rebalance:
             pending = [priority(i) for _,i in pending]
             heapq.heapify(pending)
         for flag in flags:
