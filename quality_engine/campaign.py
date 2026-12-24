@@ -33,6 +33,8 @@ class Candidate:
     runner: object
     rule_id: str | None = None
     recheck: bool = False
+    reuse_fixed: bool = False
+    stop_on_regression: bool = False
 
 
 @dataclass(frozen=True,init=False)
@@ -117,6 +119,9 @@ def plan(request, adapter):
         require(type(c.change) is bytes and 0<len(c.change)<=2_000_000
                 and sha256(c.change).hexdigest()!=c.source_sha,'invalid candidate')
         require(type(c.recheck) is bool,'recheck must be boolean')
+        require(type(c.reuse_fixed) is bool and type(c.stop_on_regression) is bool
+                and (c.recheck or not (c.reuse_fixed or c.stop_on_regression)),
+                'fixed evidence and early stops require a recheck')
         reserve = 4*len(c.cases)
         if c.rule_id is not None:
             label(c.rule_id)
@@ -134,6 +139,8 @@ def plan(request, adapter):
     if c and c.recheck:
         # One complete copy pair, repeated. A probe can yield at most one new input.
         repair['recheck'] = 4*(len(rows)+request['screen']+len(probes)*len(intervention.OFFSETS))
+        if c.reuse_fixed or c.stop_on_regression:
+            repair.update(reuse_fixed=c.reuse_fixed,stop_on_regression=c.stop_on_regression)
         reserve += repair['recheck']
     require(len(rows)+request['screen']+maximum+reserve+3<=request['budget']<=8192,
             'reserve training, screening, reproduction and verification')
@@ -246,7 +253,7 @@ def _shrink(target,adapter,spec,run,model,prior,budget,controls):
     return minimum,confirmed
 
 
-def _verify_candidate(adapter,spec,log,target,minimum,confirmed):
+def _verify_candidate(adapter,spec,log,target,minimum,confirmed,*,capture=None):
     c = adapter.candidate
     triggers = {digest(case['input']) for case in c.cases if case['role']=='trigger'}
     matched = triggers.intersection((digest(target.data),digest(minimum['case'])))
@@ -272,6 +279,8 @@ def _verify_candidate(adapter,spec,log,target,minimum,confirmed):
         if state!='ok':
             raise ValueError('runner failed')
         key = digest(data)
+        if capture is not None:
+            capture.record(key,before,log.index,y)
         if key in matched:
             original = before==c.source_sha
             same = digest(y)==confirmed[key] if original else None
@@ -401,7 +410,8 @@ def _execute(adapter, spec, designs, log):
             if candidate is None:
                 reason = 'unlinked_candidate'
             elif candidate[1]['reason']=='reproduced':
-                proof,issue = _verify_candidate(adapter,spec,log,*candidate)
+                capture = recheck.FixedEvidence() if adapter.candidate.reuse_fixed else None
+                proof,issue = _verify_candidate(adapter,spec,log,*candidate,capture=capture)
                 reason = issue or reason
                 if proof and adapter.candidate.recheck:
                     proof['fixed_status'] = proof['status']
@@ -412,7 +422,8 @@ def _execute(adapter, spec, designs, log):
                         items,excluded = recheck.index_inputs(
                             rows,base,observations,cases[:len(observations)],assess)
                         extra = recheck.supplement(adapter.candidate,items,excluded,log,assess,
-                                                   spec['repair']['recheck'])
+                                                   spec['repair']['recheck'],capture=capture,
+                                                   fixed=proof)
                         proof['recheck'] = extra
                         if extra['status']!='VERIFIED_OBSERVATIONS':
                             proof['status'],reason = 'HOLD','inconsistent_observations'

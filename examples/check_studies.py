@@ -143,3 +143,8 @@ if __name__=='__main__':
     directory = ROOT/'QE13-005'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE13-005',len(measurements),match(directory/'summary.csv',exceptions_summary(measurements)))
+
+    from .recheck_cost import summary as recheck_cost_summary
+    directory = ROOT/'QE19-004'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE19-004',len(measurements),match(directory/'summary.csv',recheck_cost_summary(measurements)))

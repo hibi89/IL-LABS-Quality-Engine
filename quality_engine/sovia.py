@@ -26,12 +26,15 @@ def options(message):
     keys(payload,('adapter','seed','budget','policy'))
     require(payload['adapter'] in ('local-quota','integer-study','integer-checked',
                                     'timeline-stale','timeline-fixed','rule-pair','review-study',
-                                    'pair-declared','pair-inferred','pair-reuse',
-                                    'quota-recheck','quota-regression'),'unregistered adapter')
+                                    'pair-declared','pair-inferred','pair-reuse','pair-except',
+                                    'quota-recheck','quota-regression','quota-overlap','quota-stop'),
+            'unregistered adapter')
     require(type(payload['seed']) is int and type(payload['budget']) is int,'invalid request')
     from .campaign import POLICIES
-    minimum = (93 if payload['adapter'].startswith('timeline-') else
-               {'local-quota':49,'quota-recheck':100,'quota-regression':100,'rule-pair':20,'review-study':68,'pair-declared':92,'pair-inferred':92,'pair-reuse':92}.get(payload['adapter'],26))
+    name = payload['adapter']
+    minimum = (93 if name.startswith('timeline-') else 100 if name.startswith('quota-')
+               else 92 if name.startswith('pair-') else
+               {'local-quota':49,'rule-pair':20,'review-study':68}.get(name,26))
     require(payload['policy'] in POLICIES and minimum<=payload['budget']<=8192,'unsupported settings')
     return {k:v for k,v in payload.items() if k!='adapter'}
 

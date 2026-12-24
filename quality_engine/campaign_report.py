@@ -105,6 +105,11 @@ def render(report):
         issues = len({i for run in extra.get('runs',[]) for i,r in enumerate(run) if r['fault']})
         status_text = {'VERIFIED_OBSERVATIONS':'관측 범위 일치','HOLD':'추가 확인 필요',
                        'NOT_RUN':'미실행'}[extra['status']]
+        if 'reused' in extra:
+            status_text += (f" · 고정 검증 관측 재사용 {extra['reused']}회"
+                            f" · 네 번의 대조를 마치지 않은 입력 {extra['incomplete']}건")
+            if extra.get('stop')=='confirmed_regression':
+                status_text += '<br>같은 회귀를 두 차례 확인해 남은 판정을 보류했습니다.'
         detail += (f'<section><h2>수정 전후 관측 재검사</h2><p>{status_text} · 대상 {n}건 · '
                    f'차이 또는 오류 {issues}건 · 판정 불가 관측 {missing}건 · {extra["calls"]}회 호출</p>'
                    '<small>기준·탐색·수치 개입의 개별 명세만 확인합니다. '

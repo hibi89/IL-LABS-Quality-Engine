@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "quota-overlap",
+    "seed": 812,
+    "policy": "legacy7",
+    "budget": 112
+  },
+  "checksum": "8651fabfa51d393b92d8d7ecbbd612f7654b97475909a1d7acb113c983c735e7"
+}

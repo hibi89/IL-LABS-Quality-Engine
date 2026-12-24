@@ -60,12 +60,14 @@ def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
-    if name in ('quota-recheck','quota-regression'):
+    if name in ('quota-recheck','quota-regression','quota-overlap','quota-stop'):
         spec = request(seed,policy,budget) | dict(adapter=name,run_id=name,
             count=1,rows=[dict.fromkeys('abcd',False)],screen=16)
-        a = quota_candidate(1 if name=='quota-regression' else None)
+        a = quota_candidate(1 if name in ('quota-regression','quota-stop') else None)
+        if name in ('quota-overlap','quota-stop'):
+            a = replace(a,candidate=replace(a.candidate,reuse_fixed=True,stop_on_regression=True))
         return spec,replace(a,name=name)
-    if name in ('pair-declared','pair-inferred','pair-reuse'):
+    if name in ('pair-declared','pair-inferred','pair-reuse','pair-except'):
         from .equivalence import Equivalence
         spec = request(seed,policy,budget) | dict(adapter=name,run_id='pair-demo',dimension=6,
             count=1,rows=[dict.fromkeys([*'abcde','reverse'],False)],screen=64)
@@ -74,9 +76,13 @@ def registered(name,seed=812,policy='legacy7',budget=64):
             if row['reverse']:
                 items.reverse()
             # Synthetic order-dependent error. No value labels are sent to the planner.
-            return {'receipt':{'total':sum(items)+int(items==[4,1])}}
-        known = name=='pair-declared'
-        checks = Equivalence(('reverse',) if known else (),infer=not known,reserve=24)
+            # A documented discount applies only to all five items in reverse order.
+            discount = int(name=='pair-except' and row['reverse'] and len(items)==5)
+            return {'receipt':{'total':sum(items)+int(items==[4,1])-discount}}
+        known = name in ('pair-declared','pair-except')
+        exceptions = (('reverse',tuple((k,True) for k in 'abcde')),) if name=='pair-except' else ()
+        checks = Equivalence(('reverse',) if known else (),infer=not known,reserve=24,
+                             exceptions=exceptions)
         return spec,Adapter(name,'order-v1','permutation-v1' if known else 'unspecified',
                             total,pairs=checks,reuse_controls=name=='pair-reuse')
     if name=='review-study':

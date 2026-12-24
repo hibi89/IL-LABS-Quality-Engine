@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "pair-except",
+    "seed": 812,
+    "policy": "legacy7",
+    "budget": 96
+  },
+  "checksum": "e9d6869fd10b53421376f06210af9a397d2a85695ea4ec8dcd55388e6b72e14f"
+}
