@@ -60,3 +60,6 @@
 ### 2026-12-25 KST · feature/autonomous-quality-engine
 
 기준 feature/selective-transfer @ c7e801339fbe63cc7a9e594cc471c5ba06cdc618. [실행 진입점](START_HERE.md)과 [다음 작업](NEXT_ACTIONS.md)을 확인한다. QE-10~20 최종설계 및 지침 인계. 구현 변경 없음. QE-10 READY, 신규 실험·독립 검수·배포 NOT_RUN, 공식 인수 UNASSESSED. 7단계 기본 정책 유지.
+
+QE10-001 구현 후보 · Python 3.11.9 Windows 11 Pro. 순차 선택 국소 5건 통과. 7 기본 유지. 성능 승격 보류.
+자체 회귀 93/93, compileall, demo r4 HOLD→r5 PASS, SQLite 16/16.

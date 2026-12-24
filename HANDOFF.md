@@ -55,3 +55,6 @@
 ### 2026-12-25 KST · feature/autonomous-quality-engine
 
 기준 feature/selective-transfer @ c7e801339fbe63cc7a9e594cc471c5ba06cdc618. [실행 진입점](START_HERE.md)과 [다음 작업](NEXT_ACTIONS.md)을 확인한다. QE-10~20 최종설계 및 지침 인계. 구현 변경 없음. QE-10 READY, 신규 실험·독립 검수·배포 NOT_RUN, 공식 인수 UNASSESSED. 7단계 기본 정책 유지.
+
+### QE10-001 · 2026-12-25 KST
+d904498b8accb4b347153463c9571409b75bc1a2 기준 88건 및 SQLite 16건 통과. sequential.sequential은 adaptive의 선택 경로다. 마스크 0은 훈련 후 별도 안정성 확인 단계다. 파일럿과 본탐색 사이 동일 (블록, 마스크)는 한 번만 부른다. 확률은 관측 대리효용의 비교에만 쓴다. experiment registry와 tests/test_sequential.py 참조.
