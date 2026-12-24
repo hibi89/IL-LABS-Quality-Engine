@@ -1,8 +1,8 @@
 # 검증 상태 · 2026-12-25 KST
 
-## 2차 · 국소 변화 대응과 미달 요건
+## 2차 · 고정 조건에서의 한 점 개선
 
-[2fa6c12](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2fa6c12d7017cf5d73b37788d6aa30b658c3a59c)에서 전체 362개와 SQLite 16건 통과, 25개 실험을 재계산했다. [국소 반전과 양끝 위험](docs/LOCAL_CALIBRATION.md)에서 판정 내 평균 오탐률은 1.25·1.52%로 줄었지만 전체 양성 검출률이 11.51·9.99%여서 미달이다. [유효 입력 한정](docs/DOMAIN.md) 복수 480회는 7 대비 +16.22%p, 한 점은 confirm보다 −4.00%p다. 두 기능은 선택형이다. 독립 인수·상용화 근거는 미확보다.
+현행 [fc5121e](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/fc5121e4214224c019f1c1a8e8c41fe61342a2a7). 검사 385개, SQLite 16건, 26개 원자료 재계산. [유효 입력 한정의 고정 축](docs/DOMAIN.md)은 480회 한 점 36→48.17%, 세 쌍 49.19→63.47%다. 거절 전과 두 축이 함께 작용하는 경우의 손실을 남겼다. [국소 반전](docs/LOCAL_CALIBRATION.md)의 검출 손실은 미해결이다. 독립 인수·상용화 근거는 미확보다.
 
 
 ## 2차 · 동시 기록 검산 추가

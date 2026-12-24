@@ -217,3 +217,12 @@ if __name__=='__main__':
     directory = ROOT/'QE17-010'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE17-010',len(measurements),match(directory/'summary.csv',local_summary(measurements)))
+
+    from .admission_study import summary as admission_summary,FAMILIES
+    from .admission_cost import costs as admission_cost
+    for family in FAMILIES:
+        directory = ROOT/'QE15-015'/family
+        measurements = list(table(directory/'pairs.csv.gz'))
+        print('QE15-015',family,len(measurements),match(directory/'summary.csv',admission_summary(measurements)),
+              match(directory/'cost.csv',admission_cost(measurements)))
+        del measurements

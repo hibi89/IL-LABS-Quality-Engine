@@ -1,8 +1,8 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-## 재개 2차 · 구간별 시점 검산
+## 재개 2차 · 판본 확인과 거절 모형
 
-현행 엔진 [2fa6c12](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2fa6c12d7017cf5d73b37788d6aa30b658c3a59c). 362개 회귀와 SQLite 16건 통과, [거절 분리](docs/DOMAIN.md)와 [구간 선택](docs/LOCAL_CALIBRATION.md)을 포함해 25개 시험을 재집계했다. 다음은 QE15-015와 QE17-011 등록이다. 전수 근거와 보류는 그대로 유지한다. 그 아래는 앞선 검증 이력이다.
+현재 실행 엔진 [fc5121e](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/fc5121e4214224c019f1c1a8e8c41fe61342a2a7)에서 385개 회귀와 SQLite 16건 통과, [QE15-015](docs/DOMAIN.md)까지 26개 실험을 재계산했다. QE17-011과 012는 원격 고정 사본에서 측정 중이다. [사전 계획](EXPERIMENT_REGISTRY.md)의 QE13-008과 15-016에 착수한다. 동결 전 평가군을 열지 않는다. 아래는 앞선 검증 이력이다.
 
 
 ## 재개 2차 · 전수 블록과 겹치는 수정
