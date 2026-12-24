@@ -1,4 +1,5 @@
 """Reviewed synthetic adapter. No request field can supply code or a module path."""
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 import runpy
@@ -37,10 +38,33 @@ def fixture():
     return Adapter('local-quota','v1','inclusive-v1',lambda i,row:quota_fixture.quote(row),
                    judge,{'quota':source},events,candidate,family='quota')
 
+def quota_candidate(flip=None, *, recheck=True):
+    """A reviewed local correction, optionally with one synthetic input regression."""
+    a = fixture()
+    c = a.candidate
+    if flip is not None:
+        require(type(flip) is int and 0<=flip<16,'invalid synthetic point')
+        old = b'demand(row) <= 3'
+        require(c.change.count(old)==1,'unexpected synthetic source')
+        expression = b"(demand(row) <= 3) != (sum(1<<i for i,k in enumerate('abcd') if row[k]) == %d)" % flip
+        changed = c.change.replace(old,expression)
+        original = c.path.read_bytes()
+        def runner(copy,row):
+            require(copy.read_bytes() in (original,changed),'unknown local example')
+            return runpy.run_path(str(copy))['quote'](row)
+        c = replace(c,change=changed,runner=runner)
+    return replace(a,candidate=replace(c,recheck=recheck))
+
+
 def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
+    if name in ('quota-recheck','quota-regression'):
+        spec = request(seed,policy,budget) | dict(adapter=name,run_id=name,
+            count=1,rows=[dict.fromkeys('abcd',False)],screen=16)
+        a = quota_candidate(1 if name=='quota-regression' else None)
+        return spec,replace(a,name=name)
     if name in ('pair-declared','pair-inferred','pair-reuse'):
         from .equivalence import Equivalence
         spec = request(seed,policy,budget) | dict(adapter=name,run_id='pair-demo',dimension=6,

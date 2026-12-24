@@ -128,3 +128,8 @@ if __name__=='__main__':
     directory = ROOT/'QE20-009'
     measurements = list(table(directory/'pairs.csv'))
     print('QE20-009',len(measurements),match(directory/'summary.csv',long_summary(measurements)))
+
+    from .repair_grid import summary as repairs
+    directory = ROOT/'QE19-003'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE19-003',len(measurements),match(directory/'summary.csv',repairs(measurements)))

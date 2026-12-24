@@ -220,3 +220,17 @@ training과 controls는 id, score, label의 목록이다. label은 결함 여부
 [예제 명세](../examples/external.json)는 file-v2를 선택해 reverse 필드의 동등성, 대조군 재사용과 재현 예산을 선언합니다. 결과가 시각이나 이전 호출에 따라 달라지면 재사용을 끄세요. 정수 입력 탐색에는 numeric_axes를 1로, cross_check를 true로 둘 수 있습니다. 쌍 비교가 필요 없으면 pairs를 null로 두고 reuse_controls를 false로 설정합니다. 모든 설정은 실행 전 고정합니다. 외부 명세 판정과 수정 사본 실행이 필요하면 신뢰된 Python Adapter를 사용하세요.
 
 긴 시험에서 --stream은 연결마다 이전 기록을 한 번 다시 읽습니다. 대화 중에는 같은 실행 폴더를 다른 작성자나 검산기가 열지 못합니다. 마지막 결과를 받거나 연결을 닫은 다음 verify-run을 사용하세요. 한 건씩 별도로 프로세스를 실행하는 --answer는 매번 앞선 관측을 읽습니다. 외부 실행기가 답을 보낼 수 없으면 표준 입력을 닫아 대기를 끝내세요. 현 상태를 모르는 외부 작업은 자동으로 다시 실행하지 마세요.
+
+## 고정 시험을 통과한 후보를 기존 관측으로 다시 검사하기
+
+합성 정원 예제의 두 수정안 모두 원래 고정해 둔 세 사례를 통과합니다. quota-regression은 한 자리 요청만 새로 잘못 거절합니다. 같은 입력을 아래와 같이 대조합니다.
+
+    python -B -m quality_engine campaign --request examples/quota-regression.json --out runs/regression --stop-after 59
+    python -B -m quality_engine verify-run runs/regression
+    python -B -m quality_engine campaign --out runs/regression --resume
+    python -B -m quality_engine verify-run runs/regression
+    python -B -m quality_engine campaign --request examples/quota-recheck.json --out runs/corrected
+
+각각 총 102회입니다. 두 원본은 HOLD(종료 코드 1)를 유지합니다. final/report.json의 repair에서 fixed_status는 고정 시험 결과, recheck는 보강 대조, status는 두 대조를 반영한 최종 사본 상태입니다. 첫 번째는 HOLD, 두 번째는 VERIFIED_CANDIDATE입니다. recheck.cases의 위치와 같은 runs 항목에서 원래 관측의 입력 지문과 네 번의 대조 결과를 찾습니다. regression은 원래 명세에 맞던 입력을 수정 후 틀린 경우입니다. 이 합성 예제에서 해당 입력은 a만 true입니다.
+
+Python API에서는 신뢰할 수 있는 결정적 원본과 동일 입력을 반복할 수 있을 때만 Candidate에 recheck=True를 지정합니다. 원본 입력·조합 탐색·수치 개입 상한 합계의 네 배를 고정 시험 외에 추가 예약합니다. 예제는 기준 한 건과 조합 16건을 합쳐 같은 행에서 완전히 같은 관측 한 건만 중복 제거합니다. 실제 추가 지출은 64회입니다. 앞선 시험이 실패했거나 미확인 관측이 있으면 보강 시험을 통과시키지 않습니다. 순서 시험·출력 쌍·다른 버전·탐색하지 않은 입력에는 적용하지 않습니다. 기본은 비활성입니다.

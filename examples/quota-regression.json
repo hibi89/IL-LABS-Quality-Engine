@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "quota-regression",
+    "seed": 812,
+    "policy": "legacy7",
+    "budget": 112
+  },
+  "checksum": "810ed11953f62caa454a01ae9acbeb5c20ed062cb80cb91296c0772996e6bf52"
+}

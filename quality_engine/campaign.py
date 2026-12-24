@@ -13,7 +13,7 @@ from .contracts import canonical, digest, keys, label, require
 from .dependencies import analyze, candidate_impact
 from .experience import select
 from .interactions import blocks, invoke, point
-from . import advisory,equivalence,intervention,timeline
+from . import advisory,equivalence,intervention,recheck,timeline
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
@@ -32,6 +32,7 @@ class Candidate:
     suite_id: str
     runner: object
     rule_id: str | None = None
+    recheck: bool = False
 
 
 @dataclass(frozen=True,init=False)
@@ -115,6 +116,7 @@ def plan(request, adapter):
                 and c.source_sha==sha256(c.path.read_bytes()).hexdigest(),'source mismatch')
         require(type(c.change) is bytes and 0<len(c.change)<=2_000_000
                 and sha256(c.change).hexdigest()!=c.source_sha,'invalid candidate')
+        require(type(c.recheck) is bool,'recheck must be boolean')
         reserve = 4*len(c.cases)
         if c.rule_id is not None:
             label(c.rule_id)
@@ -129,6 +131,10 @@ def plan(request, adapter):
     pairs = equivalence.describe(adapter.pairs,rows)
     maximum = (len(probes)*len(intervention.OFFSETS)+(order['reserve'] if order else 0)+
                (pairs['reserve'] if pairs else 0))
+    if c and c.recheck:
+        # One complete copy pair, repeated. A probe can yield at most one new input.
+        repair['recheck'] = 4*(len(rows)+request['screen']+len(probes)*len(intervention.OFFSETS))
+        reserve += repair['recheck']
     require(len(rows)+request['screen']+maximum+reserve+3<=request['budget']<=8192,
             'reserve training, screening, reproduction and verification')
     graph = analyze(adapter.sources,adapter.provenance) if adapter.sources else None
@@ -397,6 +403,20 @@ def _execute(adapter, spec, designs, log):
             elif candidate[1]['reason']=='reproduced':
                 proof,issue = _verify_candidate(adapter,spec,log,*candidate)
                 reason = issue or reason
+                if proof and adapter.candidate.recheck:
+                    proof['fixed_status'] = proof['status']
+                    proof['recheck'] = dict(status='NOT_RUN',calls=0)
+                    if proof['status']=='VERIFIED_CANDIDATE':
+                        def assess(i,row,status,value):
+                            return _assess(adapter,i,row,status,value)
+                        items,excluded = recheck.index_inputs(
+                            rows,base,observations,cases[:len(observations)],assess)
+                        extra = recheck.supplement(adapter.candidate,items,excluded,log,assess,
+                                                   spec['repair']['recheck'])
+                        proof['recheck'] = extra
+                        if extra['status']!='VERIFIED_OBSERVATIONS':
+                            proof['status'],reason = 'HOLD','inconsistent_observations'
+                    proof['total_calls'] = proof['calls']+proof['recheck']['calls']
             else:
                 reason = candidate[1]['reason']
     coverage = dict(detected=list(failures),attempted=[r['rule_id'] for r in attempts

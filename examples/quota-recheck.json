@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "quota-recheck",
+    "seed": 812,
+    "policy": "legacy7",
+    "budget": 112
+  },
+  "checksum": "15c756371e145866b22ce803b13f3263fe511c63bee5a9444b1ad31a7b8699eb"
+}

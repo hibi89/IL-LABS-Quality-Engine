@@ -32,7 +32,7 @@ def render(report):
                      metric('미확인 후보',counts.get('CANDIDATE',0)),
                      metric('미탐색 조합',report.get('not_run','미산정'))])
     names = {'training':'기준 입력','search':'탐색','stability':'안정성 확인',
-             'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증',
+             'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증','recheck':'기존 관측 재검사',
              'intervention':'수치 개입','timeline':'순서 시험','timeline_replay':'순서 재현',
              'timeline_reduce':'순서 축소','pair_reproduction':'입력 쌍 재현'}
     phases = ''.join(f'<li>{safe(names.get(k,k))} <b>{v}</b></li>' for k,v in costs['phases'].items())
@@ -80,6 +80,7 @@ def render(report):
                'restore_failed':'초기 상태 복원에 실패해 추가 시험을 중단했습니다.',
                'unstable_trace':'같은 순서로 다시 실행한 결과가 달라졌습니다.',
                'failed_control':'대조 입력도 실패해 변경 원인을 좁힐 수 없습니다.',
+               'inconsistent_observations':'고정 시험 외의 기존 관측을 모두 확인하지 못했습니다.',
                'inconsistent_candidate':'사본 응답과 원래 불일치의 연결을 확인하지 못했습니다.',
                'unlinked_candidate':'발견한 실패와 수정 검증 사례가 연결되지 않았습니다.'}
     change = proof.get('impact') or {}
@@ -97,6 +98,17 @@ def render(report):
                        '<small>이전 관측이 수정판에서도 유지된다고 가정하지 않습니다.</small></section>')
     numeric = report.get('intervention')
     detail = ''
+    extra = proof.get('recheck')
+    if extra:
+        n = len(extra.get('cases',[]))
+        missing = sum(extra.get('excluded',{}).values())
+        issues = len({i for run in extra.get('runs',[]) for i,r in enumerate(run) if r['fault']})
+        status_text = {'VERIFIED_OBSERVATIONS':'관측 범위 일치','HOLD':'추가 확인 필요',
+                       'NOT_RUN':'미실행'}[extra['status']]
+        detail += (f'<section><h2>수정 전후 관측 재검사</h2><p>{status_text} · 대상 {n}건 · '
+                   f'차이 또는 오류 {issues}건 · 판정 불가 관측 {missing}건 · {extra["calls"]}회 호출</p>'
+                   '<small>기준·탐색·수치 개입의 개별 명세만 확인합니다. '
+                   '순서 시험과 입력 쌍 관계는 별도로 대조하세요.</small></section>')
     if numeric:
         findings = []
         for panel in numeric['panels']:
@@ -106,7 +118,7 @@ def render(report):
                         offsets = ', '.join(f'{v:+d}' for v in rule['counterexamples'])
                         findings.append(f"<li>{safe(panel['field'])} → {safe(output['name'])} "
                                         f"· {safe(rule['kind'])} · 변화량 {offsets}</li>")
-        detail = (f'<section><h2>수치 규칙 재검사</h2><p>개입 {numeric["calls"]}회 · '
+        detail += (f'<section><h2>수치 규칙 재검사</h2><p>개입 {numeric["calls"]}회 · '
                   f'기존 관측 재사용 {numeric.get("reused",0)}회 · '
                   f'반례 입력 {numeric.get("flagged_inputs",0)}건</p>'
                   f'<ul>{"".join(findings[:10])}</ul>'
