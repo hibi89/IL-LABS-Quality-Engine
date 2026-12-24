@@ -36,6 +36,8 @@ def policy(key, observe, designs, d, calls, seed, products):
         rule = key[3:] if key[3:] in RULES else 'value'
         return sequential_screen(observe,designs,d,calls,seed,products,rule=rule,
                                  early=key!='10-fixed-size',spread=key!='10-local')
+    if key in ('round4','round8'):
+        return sample(*args,diversity=True,hull=True,lookahead=int(key[-1]))
     if key in ('group4','group8','group-auto'):
         return sample(*args,diversity=True,hull=True,
                       batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])

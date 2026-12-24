@@ -159,3 +159,23 @@ class EndToEnd(TestCase):
             with self.assertRaises(ValueError):
                 audit(request(),adapter,root,resume=True)
             self.assertFalse(called)
+
+    def test_round_resume_does_not_reissue_planned_jobs(self):
+        calls = []
+        def run(i,x):
+            calls.append((i,x))
+            if x['a'] and x['b'] and not x['c']:
+                raise RuntimeError()
+            return {'z':x['d']}
+        a = replace(self.adapter,run=run,oracle=None,candidate=None)
+        spec = request(policy='round15',budget=120)|dict(
+            rows=[dict.fromkeys('abcdef',False) for _ in range(6)],count=6,dimension=6,screen=92)
+        audit(spec,a,self.root,stop_after=15)
+        resumed = audit(spec,a,self.root,resume=True)
+        first = calls[:]
+        self.assertEqual(len(calls),resumed['costs']['calls'])
+        calls.clear()
+        clean = audit(spec,a,self.root/'separate')
+        self.assertEqual(calls,first)
+        self.assertEqual(clean['cases'],resumed['cases'])
+        self.assertEqual(resumed['minimum']['reason'],'reproduced')

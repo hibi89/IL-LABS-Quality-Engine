@@ -8,6 +8,7 @@ import sys
 from .paired import CAPS,trial,summarize,save,policy
 
 METHODS = ('15-hull','group4','group8','group-auto')
+ROUNDS = ('15-hull','group8','round4','round8')
 DESIGNS = [dict(changes=dict.fromkeys(range(6),True)) for _ in range(20)]
 
 
@@ -15,10 +16,10 @@ def clean(j,m):
     return 'ok',(),(m&3,)
 
 
-def control(r):
+def control(r,methods=METHODS):
     for budget in CAPS:
         baseline = None
-        for method in METHODS:
+        for method in methods:
             trace = policy(method,clean,DESIGNS,6,budget-20,812+20*r,[])['trace']
             if baseline is None:
                 baseline = sorted(trace)
@@ -28,14 +29,15 @@ def control(r):
 
 
 def evaluate(r):
-    return list(control(r)),[row for mode in ('mixed','double','same','exact')
-                             for row in trial(r,DESIGNS,clean,[],20,METHODS,mode,locality=True)]
+    methods = ROUNDS if r>=900 else METHODS
+    return list(control(r,methods)),[row for mode in ('mixed','double','same','exact')
+                                     for row in trial(r,DESIGNS,clean,[],20,methods,mode,locality=True)]
 
 
-def main(path):
+def main(path,rounds=False):
     path.mkdir(exist_ok=False)
     with ProcessPoolExecutor(2) as pool:
-        results = list(pool.map(evaluate,range(750,900)))
+        results = list(pool.map(evaluate,range(900,1050) if rounds else range(750,900)))
     controls = [row for group,_ in results for row in group]
     rows = [row for _,group in results for row in group]
     assert len(controls)==2400 and len(rows)==9600
@@ -54,4 +56,4 @@ def main(path):
 
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]),'--rounds' in sys.argv)

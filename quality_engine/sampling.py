@@ -109,8 +109,30 @@ def contradictory(seen):
     return any(s=='ok' and not ((m^ref)&~free) for m,(s,_) in seen.items())
 
 
+def _forecast(lengths, weights, capacity, width, available):
+    """Simulate unchanged priorities only, then group the proposed prefixes.
+    Stop before any one block would need more than width calls. The caller
+    cancels the remaining queue as soon as new evidence changes a weight.
+    """
+    heap = [(size*weights[i],i) for i,size in enumerate(lengths) if size<capacity]
+    heapq.heapify(heap)
+    groups = {}
+    for _ in range(available):
+        _,j = heapq.heappop(heap)
+        count = groups.get(j,0)+1
+        groups[j] = count
+        if count==width:
+            break
+        size = lengths[j]+count
+        if size<capacity:
+            heapq.heappush(heap,(size*weights[j],j))
+    # Reversed for cheap pop from the end.
+    return [i for i,count in reversed(groups.items()) for _ in range(count)]
+
+
 def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
-           followup=8, focus=True, diversity=False, hull=False, serial=False, batch=1):
+           followup=8, focus=True, diversity=False, hull=False, serial=False, batch=1,
+           lookahead=1):
     """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
     if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
             or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
@@ -120,6 +142,9 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         raise ValueError('serial requires a separate single-hit experiment')
     if not (type(batch) is int and 1<=batch<=16 or batch=='adaptive') or (serial and batch!=1):
         raise ValueError('invalid block batch')
+    if (type(lookahead) is not int or not 1<=lookahead<=16 or
+            lookahead>1 and (serial or batch!=1)):
+        raise ValueError('invalid forecast width')
     limit = min(1 << d, max((budget+n-1)//n, 32))
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
     records = [{} for _ in range(n)]
@@ -127,17 +152,18 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     types = [set() for _ in range(n)]
     multiple = False
     complex_blocks = set()
+    def cost(i):
+        if not reclaim or i not in first:
+            return 1
+        if (diversity or hull) and multiple and len(types[i])==1 and i not in complex_blocks:
+            return 1.5
+        return followup
     def priority(i):
         if serial:
             # Finish the first unhit block before beginning the next. If all
             # have failed, spend the rest on the least explored hit blocks.
             return (1+len(records[i]) if i in first else 0),i
-        penalty = 1
-        if reclaim and i in first:
-            penalty = followup
-            if (diversity or hull) and multiple and len(types[i])==1 and i not in complex_blocks:
-                penalty = 1.5
-        weight = len(records[i])*penalty
+        weight = len(records[i])*cost(i)
         if batch==1 or batch=='adaptive' and first:
             return weight,i
         width = 8 if batch=='adaptive' else batch
@@ -148,8 +174,16 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
                 return (1<<d)+1,i
         return weight//width,i
     pending = [(0,j) for j in range(n)]
+    forecast = []
     for step in range(budget):
-        _, j = heapq.heappop(pending)
+        if lookahead>1:
+            if not forecast:
+                forecast = _forecast(list(map(len,records)),[cost(i) for i in range(n)],
+                                     1<<d,lookahead,budget-step)
+            j = forecast.pop()
+            previous = cost(j)
+        else:
+            _, j = heapq.heappop(pending)
         seen = records[j]
         k = len(seen)
         if k == len(orders[j]):
@@ -183,12 +217,15 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         if not multiple and ((diversity and len(types[j])>1) or complex_blocks):
             multiple = True
             rebalance = True
-        if rebalance:
+        if lookahead>1:
+            if rebalance or cost(j)!=previous:
+                forecast.clear()
+        elif rebalance:
             pending = [priority(i) for _,i in pending]
             heapq.heapify(pending)
         for flag in flags:
             hits.append(dict(block=j,mask=m,signal=flag,complete=False))
-        if k+1 < 1 << d:
+        if lookahead==1 and k+1 < 1 << d:
             heapq.heappush(pending,priority(j))
     return dict(trace=trace, hits=hits, per_block=list(map(len,records)), budget=budget,
                 first_errors=first, multiple=multiple, allocation={method:budget})

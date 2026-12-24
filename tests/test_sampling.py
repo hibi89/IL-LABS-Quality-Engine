@@ -92,3 +92,31 @@ class Screens(TestCase):
             self.assertLess(r['per_block'][0],r['per_block'][1])
             r = sample(observe,5,6,320,seed=9,batch=batch,hull=True)
             self.assertEqual(r['per_block'],[64]*5)
+
+    def test_forecast_never_calls_or_uses_future_observations(self):
+        from random import Random
+        rng = Random(450)
+        def ok(j,m):
+            return 'ok',(),()
+        for _ in range(60):
+            n,d = rng.randint(1,16),rng.randint(2,7)
+            budget = rng.randint(1,n*(1<<d))
+            base = sample(ok,n,d,budget,hull=True,diversity=True)
+            for k in (4,8):
+                other = sample(ok,n,d,budget,hull=True,diversity=True,lookahead=k)
+                self.assertEqual(sorted(base['trace']),sorted(other['trace']))
+        seen = set()
+        def fail(j,m):
+            self.assertNotIn((j,m),seen)
+            seen.add((j,m))
+            if len(seen)<=1:
+                return 'error:A',('error:A',),()
+            return 'ok',(),()
+        r = sample(fail,20,6,480,hull=True,diversity=True,lookahead=8)
+        self.assertEqual([row[0] for row in r['trace'][:2]],[0,1])
+        self.assertEqual(len(seen),480)
+        for bad in (0,True,17):
+            with self.assertRaises(ValueError):
+                sample(ok,2,2,8,lookahead=bad)
+        with self.assertRaises(ValueError):
+            sample(ok,2,2,8,lookahead=4,batch=4)
