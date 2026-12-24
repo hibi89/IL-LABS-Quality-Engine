@@ -56,6 +56,15 @@ def demo():
 
 
 def run(args):
+    if args.command == "adaptive-demo":
+        from .adaptive import adaptive
+        rows = [dict.fromkeys("abcdef",False) for _ in range(3)]
+        def simulator(i,x):
+            if i==1 and x['a'] and x['b'] and not x['c']:
+                raise ArithmeticError("synthetic")
+            return {"state":"on" if x["a"] and x["b"] else "off"}
+        report = adaptive(simulator,rows,budget=args.budget,seed=args.seed)
+        return {"adaptive.json":pretty(report)}, f"Synthetic / {report['calls']} calls", 0
     if args.command == "interaction-plan":
         from .interactions import blocks, order
         designs=list(blocks(read(args.seeds),args.count,args.dimension,args.seed))
@@ -133,6 +142,7 @@ def main(argv=None):
     for name, help_text in [("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
+                            ("adaptive-demo", "run an offline feedback example"),
                             ("interaction-plan", "propose multivariable experiments"),
                             ("experiment-plan", "propose single-field experiments without executing them"),
                             ("logic", "check event and snapshot consistency"),
@@ -142,6 +152,9 @@ def main(argv=None):
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name == "adaptive-demo":
+            cmd.add_argument("--budget",type=int,default=None)
+            cmd.add_argument("--seed",type=int,default=0)
         if name == "interaction-plan":
             cmd.add_argument("seeds",type=Path)
             cmd.add_argument("--method",choices=("rotation","pairwise","random","controlled_rotation","controlled_pairwise","unrotated","by_degree","layered"),default="rotation")

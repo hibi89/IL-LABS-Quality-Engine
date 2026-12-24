@@ -39,3 +39,7 @@
 ### 2026-12-24 KST · feature/multivariable-rotation
 
 기준 feature/auto-experiments @ 33da574d176ff99fb9762e22a3df702eb03dc2c1. interaction-plan, 다변수 회전 표본과 조합 시험, 부분집합 최소화·재현, 전수 비교를 추가했다. 기존 검사 경로는 유지했다. compileall, unittest 70건, demo, SQLite 16건 자체 확인. 독립 검수와 운영 배포는 미실행이다. 회전의 일관된 우위는 입증되지 않았다. 다음 평가 대상은 다른 값 수준과 보지 않은 실제 결함 사례다.
+
+### 2026-12-24 KST · feature/adaptive-budget
+
+기준 feature/multivariable-rotation @ 0a206ffcbbef7aedb8a59654b3caa7e873ea21de. adaptive-demo, adaptive 및 schedule을 추가했다. 결과에 따라 전략과 실험 횟수를 배분하고 예산을 넘지 않도록 검사한다. 기존 경로는 유지했다. compileall, 로컬 unittest 78건, 합성 데모, SQLite 16건 확인. 실제 결함과 경고를 구분한다. 독립 검수와 배포는 미실행이다. 다음 과제는 평가에 사용하지 않은 실제 결함 표본과 실행 비용이 다른 콜백의 검증이다.
