@@ -144,6 +144,8 @@ def render(report):
                 'NOT_REQUESTED':'선언 없음'}[paired['declared']]
         pairing = (f"명시된 동등성　{desc}<br>비교한 입력 쌍 {paired['compared']}개 · "
                    f"추정 반례가 있는 축 {paired['candidates']}개")
+        if 'exempt' in paired:
+            pairing += f"<br>사전에 명시한 정상 예외로 비교에서 제외한 쌍 {paired['exempt']}개"
         if target:
             source = '명시한 관계' if target['source']=='declared' else '추정한 관계'
             pairing += (f"<br>첫 비교　{source} · 블록 {target['block']} · {safe(target['field'])} "

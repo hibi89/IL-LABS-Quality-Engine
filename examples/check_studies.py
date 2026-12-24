@@ -138,3 +138,8 @@ if __name__=='__main__':
     directory = ROOT/'QE15-010'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE15-010',len(measurements),match(directory/'summary.csv',contrast_summary(measurements)))
+
+    from .exceptions import summary as exceptions_summary
+    directory = ROOT/'QE13-005'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE13-005',len(measurements),match(directory/'summary.csv',exceptions_summary(measurements)))
