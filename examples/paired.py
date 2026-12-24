@@ -1,0 +1,162 @@
+"""Evaluator only. Keep this module, labels and complete tables outside the planner."""
+from collections import Counter
+import csv
+from math import sqrt
+from pathlib import Path
+from random import Random
+from statistics import mean, stdev
+from time import perf_counter, process_time
+
+from quality_engine.adaptive import schedule
+from quality_engine.allocation import allocate
+from quality_engine.sampling import sample
+from quality_engine.selective import screen
+from quality_engine.sequential import sequential_screen, RULES
+from quality_engine.transfer import prior, STRATEGIES
+
+CAPS = (180,340,480,660)
+CORE = ('random','pairwise','rotation','7','8','9','10','11','projection','15')
+ABLATE = ('10-local','10-fixed-size',*('10-'+r for r in RULES if r!='value'),
+          '11-uniform','11-lifetime','11-no-gain','unrotated','halton','orthogonal',
+          'rare','subspace','sensitive','no-focus','15-rare','15-sensitive')
+ERROR = 'error:Injected'
+
+
+def policy(key, observe, designs, d, calls, seed, products):
+    n = len(designs)
+    args = (observe,n,d,calls,seed)
+    if key == '7':
+        return schedule(*args)
+    if key == '8':
+        weights = prior([[r['history'] for r in p] for p in products],d)
+        return schedule(*args,bias=weights)
+    if key == '9':
+        return screen(observe,designs,d,calls,seed,products)
+    if key == '10' or key.startswith('10-'):
+        rule = key[3:] if key[3:] in RULES else 'value'
+        return sequential_screen(observe,designs,d,calls,seed,products,rule=rule,
+                                 early=key!='10-fixed-size',spread=key!='10-local')
+    if key == '11' or key.startswith('11-'):
+        return allocate(*args,reclaim=key!='11-uniform',window=None if key=='11-lifetime' else 40,
+                        coverage=key!='11-no-gain')
+    method = {'15':'projection','15-rare':'rare','15-sensitive':'sensitive',
+              'no-focus':'sensitive'}.get(key,key)
+    return sample(*args,method=method,reclaim=key.startswith('15'),focus=key!='no-focus')
+
+
+def labels(rep, n, d, mode, base):
+    """Unreachable strata stay in the denominator, with feasibility reported."""
+    rng = Random(807001+rep)
+    faults = []
+    for j in range(n):
+        for ordinal in range(2 if mode=='double' else 1):
+            kind = (rep+j+ordinal)%4
+            width,on = ((3,3),(3,2),(4,2),(d,d//2))[kind]
+            if mode == 'exact':
+                width = d
+                kind = 3
+            for _ in range(10000):
+                axes = rng.sample(range(d),width)
+                mask = sum(1<<i for i in axes)
+                target = rng.randrange(1<<d) if mode=='exact' else sum(1<<i for i in axes[:on])
+                if mode!='valid' or any(m&mask==target and base(j,m)[0]=='ok' for m in range(1<<d)):
+                    break
+            else:
+                mask,target = 0,1
+            faults.append((j,ordinal,mask,target,kind))
+    return faults
+
+
+def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS):
+    n = len(designs)
+    d = len(designs[0]['changes'])
+    seed = 812+20*rep
+    faults = labels(rep,n,d,mode,base)
+    conditions = [[] for _ in designs]
+    for j,index,mask,target,kind in faults:
+        conditions[j].append((index,mask,target,kind))
+    for budget in caps:
+        if not training < budget <= training+n*(1<<d):
+            raise ValueError('unsupported total budget')
+        for key in methods:
+            seen, detected = set(), {}
+            def observe(j,m):
+                if (j,m) in seen:
+                    raise AssertionError('duplicate call')
+                seen.add((j,m))
+                normal = base(j,m)
+                flags = []
+                if mode!='valid' or normal[0]=='ok':
+                    for index,mask,target,kind in conditions[j]:
+                        if m&mask == target:
+                            flags.append(ERROR+str(index))
+                            detected.setdefault((j,index),(training+len(seen),kind))
+                return (flags[0],flags,()) if flags else normal
+            start, cpu = perf_counter(), process_time()
+            result = policy(key,observe,designs,d,budget-training,seed,products)
+            seconds, elapsed = perf_counter()-start, process_time()-cpu
+            assert len(seen)+training == budget and len(result['trace']) == len(seen)
+            times = sorted(t for t,k in detected.values())
+            strata = Counter(k for t,k in detected.values())
+            decision = result.get('decision',{})
+            def reach(percent):
+                count = (len(faults)*percent+99)//100
+                return times[count-1] if len(times)>=count else None
+            yield dict(rep=rep,mode=mode,d=d,method=key,budget=budget,total=len(faults),
+                       feasible=sum(bool(f[2]) for f in faults),found=len(times),
+                       positive3=strata[0],mixed3=strata[1],mixed4=strata[2],exact=strata[3],
+                       first=times[0] if times else None,at80=reach(80),at95=reach(95),
+                       pilot=decision.get('pilot_calls',0),use=int(decision.get('applied',False)),
+                       stop=decision.get('reason',''),peak=max(result['per_block']),
+                       minimum=min(result['per_block']),replay_ms=round(1000*seconds,4),
+                       cpu_ms=round(1000*elapsed,4))
+
+
+def save(path, rows):
+    rows = iter(rows)
+    first = next(rows)
+    with Path(path).open('x',encoding='utf8',newline='') as f:
+        writer = csv.DictWriter(f,fieldnames=list(first),lineterminator='\n')
+        writer.writeheader()
+        writer.writerow(first)
+        writer.writerows(rows)
+
+
+def summarize(rows, reference='7'):
+    groups = {}
+    for row in rows:
+        ident = (row['d'],row['mode'],row['budget'],row['method'])
+        group = groups.setdefault(ident,{})
+        if row['rep'] in group:
+            raise ValueError('duplicate replicate')
+        group[row['rep']] = row
+    for (d,mode,budget,key),group in groups.items():
+        control = groups[d,mode,budget,reference]
+        if group.keys()!=control.keys():
+            raise ValueError('incomplete pairs')
+        def rate(r):
+            return 100*int(r['found'])/int(r['total'])
+        diff = [rate(x)-rate(control[k]) for k,x in group.items()]
+        def avg(field):
+            values = [float(x[field]) for x in group.values() if x[field] not in (None,'')]
+            return round(mean(values),4) if values else None
+        n = len(group)
+        yield dict(d=d,mode=mode,budget=budget,method=key,n=n,
+                   found=sum(int(x['found']) for x in group.values()),
+                   total=sum(int(x['total']) for x in group.values()),
+                   feasible=sum(int(x['feasible']) for x in group.values()),
+                   pct=round(mean(map(rate,group.values())),3),delta=round(mean(diff),3),
+                   half95=round(1.96*stdev(diff)/sqrt(n),3) if n>1 else None,
+                   **{k:avg(k) for k in ('positive3','mixed3','mixed4','exact','first','at80','at95',
+                                         'pilot','use','peak','minimum','replay_ms','cpu_ms')},
+                   reached80=sum(bool(x['at80']) for x in group.values()),
+                   reached95=sum(bool(x['at95']) for x in group.values()))
+
+
+def synthetic(rep, d, mode, methods):
+    designs = [dict(changes=dict.fromkeys(range(d),True)) for _ in range(20)]
+    def base(j,m):
+        return 'ok',(),(m&3,)
+    products = [[dict(shape=[1,0,0,0,0], history=dict(version=1,dimension=d,
+                 stats={k:[100,70 if k=='holes' else 40] for k in STRATEGIES}))]]
+    return list(trial(rep,designs,base,products,20,methods,mode))

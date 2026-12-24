@@ -1,0 +1,153 @@
+"""High-dimensional binary screens. All methods share a callback boundary."""
+import heapq
+from functools import lru_cache
+from itertools import combinations
+from math import cos, tau
+from random import Random
+
+from .adaptive import adaptive, _patterns
+from .interactions import order, rotate
+
+BASES = (2,3,5,7,11,13,17,19,23,29,31,37)
+METHODS = ('random','pairwise','rotation','unrotated','halton','orthogonal',
+           'projection','rare','subspace','sensitive')
+
+
+def _radical(k, base):
+    value, weight = 0., 1.
+    while k:
+        k, digit = divmod(k,base)
+        weight /= base
+        value += digit*weight
+    return value
+
+
+def _series(d, method, rng, limit):
+    offset = [rng.random() for _ in range(d)]
+    planes = []
+    if method == 'rotation':
+        planes = [(i,j,tau*rng.random()) for i,j in combinations(range(d),2)]
+        rng.shuffle(planes)
+    if method == 'orthogonal':
+        # Fixed Givens transform of a scrambled low-discrepancy sequence.
+        planes = [(i,i+1,tau/8) for i in range(d-1)]
+    for k in range(1,32*limit+1):
+        if method in ('rotation','unrotated'):
+            v = [cos(tau*(offset[i]+k*BASES[i]**.5)) for i in range(d)]
+        else:
+            v = [2*((_radical(k,BASES[i])+offset[i])%1)-1 for i in range(d)]
+        if planes:
+            v = rotate(v,planes)
+        yield sum(1 << i for i,x in enumerate(v) if x >= 0)
+
+
+@lru_cache(maxsize=96)
+def _cover(d, width, limit):
+    # A reusable covering design. Coordinate permutations preserve coverage.
+    available = list(range(1 << d))
+    Random(157).shuffle(available)
+    masks = _patterns(d,width)
+    other = _patterns(d,min(4,d)) if width >= 3 and d <= 8 else masks
+    covered = covered4 = 0
+    out = []
+    for _ in range(limit):
+        m = max(available,key=lambda i:((masks[i]&~covered).bit_count(),
+                                         (other[i]&~covered4).bit_count()))
+        out.append(m)
+        available.remove(m)
+        covered |= masks[m]
+        covered4 |= other[m]
+        if covered4.bit_count() == other[0].bit_count()*(1 << min(d,4 if other is not masks else width)):
+            break
+    return tuple(out)
+
+
+@lru_cache(maxsize=8192)
+def proposals(d, method, seed, limit):
+    if (type(d) is not int or not 2 <= d <= 12 or type(limit) is not int
+            or not 1 <= limit <= 1 << d or method not in METHODS):
+        raise ValueError('invalid sampler')
+    rng = Random(seed)
+    if d <= 8 and method in ('random','pairwise','rotation','unrotated'):
+        return tuple(order(d,method,seed,limit))
+    if method in ('rotation','unrotated','halton','orthogonal'):
+        seen = {}
+        for m in _series(d,method,rng,limit):
+            seen[m] = None
+            if len(seen) == limit:
+                return tuple(seen)
+        front = list(seen)
+    elif method in ('pairwise','projection','rare','sensitive'):
+        perm = rng.sample(range(d),d)
+        flip = rng.randrange(1 << d)
+        front = [sum(((m>>i)&1)<<j for i,j in enumerate(perm)) ^ flip
+                 for m in _cover(d,2 if method=='pairwise' else 3,limit)]
+        if method == 'rare':
+            # Deliberately oversample both corners and sparse changes.
+            front = [0,(1 << d)-1] + front
+        if method == 'sensitive':
+            front = [0]+[1 << j for j in perm]+front
+    elif method == 'subspace':
+        perm = rng.sample(range(d),d)
+        front = [0]+[sum(1<<j for j in js) for w in (1,2) for js in combinations(perm,w)]
+    else:
+        front = []
+    if len(front)<limit or len(set(front))<limit:
+        front.extend(rng.sample(range(1 << d),1 << d))
+    return tuple(dict.fromkeys(front))[:limit]
+
+
+def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
+           followup=8, focus=True):
+    """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
+    if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
+            or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
+            or type(followup) is not int or not 1 <= followup <= 64 or method not in METHODS):
+        raise ValueError('invalid sampling plan')
+    limit = min(1 << d, max((budget+n-1)//n, 32))
+    orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
+    records = [{} for _ in range(n)]
+    first, trace, hits = {}, [], []
+    pending = [(0,j) for j in range(n)]
+    for step in range(budget):
+        _, j = heapq.heappop(pending)
+        seen = records[j]
+        k = len(seen)
+        if k == len(orders[j]):
+            # Retain earlier choices if a longer proposal stream differs.
+            extra = proposals(d,method,seed+j,min(1 << d,2*k))
+            orders[j].extend(x for x in extra if x not in seen)
+        if method == 'sensitive' and k == d+1 and focus:
+            base = seen[0]
+            active = sum(1 << i for i in range(d) if seen[1<<i] != base)
+            if active:
+                # Prioritize distinct assignments on responsive coordinates.
+                used = {m & active for m in seen}
+                front, tail = [], []
+                for x in orders[j][k:]:
+                    (tail if x & active in used else front).append(x)
+                    used.add(x & active)
+                orders[j][k:] = front+tail
+        m = orders[j][k]
+        status, flags, summary = observe(j,m)
+        flags = tuple(flags)
+        seen[m] = status, summary
+        trace.append((j,m,method,status,flags))
+        if status.startswith('error:'):
+            first.setdefault(j,step+1)
+        for flag in flags:
+            hits.append(dict(block=j,mask=m,signal=flag,complete=False))
+        if k+1 < 1 << d:
+            heapq.heappush(pending,((k+1)*(followup if reclaim and j in first else 1),j))
+    return dict(trace=trace, hits=hits, per_block=list(map(len,records)), budget=budget,
+                first_errors=first, allocation={method:budget})
+
+
+def sampled(run, rows, count=10, dimension=6, seed=0, budget=None, **options):
+    """Use the existing fixture/logic path for 2..8 axes, sample() for larger designs."""
+    def policy(observe, designs, d, limit, key):
+        n = len(designs)
+        if limit is None:
+            limit = min(8192, n*min(1 << d,2+d+d*(d-1)//2))
+        return sample(observe,n,d,limit,key,**options)
+    return adaptive(run,rows,count,dimension,seed,budget,_policy=policy)
