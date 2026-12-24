@@ -56,6 +56,20 @@ def demo():
 
 
 def run(args):
+    if args.command == "context":
+        from dataclasses import asdict
+        from .context import ContextModel
+        training, observations = read(args.training), read(args.observations)
+        model = ContextModel(training)
+        require(isinstance(observations,list) and 0 < len(observations) <= 1000,
+                "expected 1..1000 observations")
+        require(len(training)*len(observations)*max(1,len(model.languages)) <= 250000,
+                "split the observation batch")
+        findings = [model.inspect(row) for row in observations]
+        report = dict(scope="advisory_only", rules=[asdict(r) for r in model.rules],
+                      language_fields=sorted(model.languages), rows=findings)
+        count = sum(bool(x["alerts"]) for x in findings)
+        return {"context.json":pretty(report)}, f"{count} flagged rows (advisory)", 0
     if args.command == "discover":
         from dataclasses import asdict
         from .discover import discover, audit
@@ -96,11 +110,12 @@ def main(argv=None):
     for name, help_text in [("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
+                            ("context", "check prose and structured relationships"),
                             ("discover", "learn relationships from clean JSON and flag deviations"),
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
-        if name == "discover":
+        if name in ("discover", "context"):
             cmd.add_argument("training", type=Path)
             cmd.add_argument("observations", type=Path)
         if name in ("plan", "check"):
