@@ -7,7 +7,7 @@ from random import Random
 
 from .adaptive import adaptive, _patterns
 from .interactions import order, rotate
-from .neighbors import Neighborhood
+from .neighbors import Neighborhood, SecondLook
 
 BASES = (2,3,5,7,11,13,17,19,23,29,31,37)
 METHODS = ('random','pairwise','rotation','unrotated','halton','orthogonal',
@@ -158,7 +158,7 @@ def _forecast(lengths, weights, capacity, width, available):
 
 def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
            followup=8, focus=True, diversity=False, hull=False, serial=False, batch=1,
-           lookahead=1, sweep=None, neighbors=None):
+           lookahead=1, sweep=None, neighbors=None, contrast=None):
     """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
     if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
             or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
@@ -177,6 +177,9 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     if neighbors is not None and method!='projection':
         raise ValueError('use projection with neighborhood tests')
     guard = None if neighbors is None else Neighborhood(n,d,budget,seed,neighbors,sweep)
+    if contrast is not None and guard is None:
+        raise ValueError('first-hit contrasts require the neighborhood policy')
+    second = None if contrast is None else SecondLook(n, d, seed, contrast)
     limit = min(1 << d, max((budget+n-1)//n, 32))
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
     records = [{} for _ in range(n)]
@@ -191,8 +194,12 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
             return 1.5
         return followup
     def priority(i):
+        if second and second.pending and i == second.pending[0]:
+            return -2, i
         if guard and i==guard.next_block():
             return -1,i
+        if second and second.active:
+            return len(records[i]) * (0.5 if second.promote(i) else cost(i)), i
         if sweep is not None and not multiple and (not guard or guard.state=='concentrate'):
             # Rebuild the queue on a second signal or contradiction.
             return ((1<<d)+len(records[i]) if i in first else min(sweep,len(records[i]))),i
@@ -238,7 +245,9 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
                     (tail if x & active in used else front).append(x)
                     used.add(x & active)
                 orders[j][k:] = front+tail
-        if guard:
+        if second:
+            second.prepare(j, orders[j], k, guard)
+        elif guard:
             guard.prepare(j,orders[j],k)
         m = orders[j][k]
         status, flags, summary = observe(j,m)
@@ -258,6 +267,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
             rebalance = True
         if guard and guard.update(j,m,status,records,multiple,step+1):
             rebalance = True
+        if second and second.update(j, m, status, seen, step+1):
+            rebalance = True
         if lookahead>1:
             if rebalance or cost(j)!=previous:
                 forecast.clear()
@@ -269,6 +280,8 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         if lookahead==1 and k+1 < 1 << d:
             heapq.heappush(pending,priority(j))
     extra = dict(decision=guard.summary()) if guard else {}
+    if second:
+        extra['decision'].update(second.summary())
     return dict(trace=trace, hits=hits, per_block=list(map(len,records)), budget=budget,**extra,
                 first_errors=first, multiple=multiple, allocation={method:budget})
 

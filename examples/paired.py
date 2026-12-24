@@ -41,6 +41,8 @@ def policy(key, observe, designs, d, calls, seed, products):
     if key in ('group4','group8','group-auto'):
         return sample(*args,diversity=True,hull=True,
                       batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])
+    if key in ('close','unrelated','opposite','revisit','combined'):
+        return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d,contrast=key)
     if key in ('near0','near1','near3','nearD'):
         return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d if key=='nearD' else int(key[-1]))
     if key in ('15-cyclic','15-switch','15-switch0','15-switch12','15-switch-cyclic'):
@@ -69,13 +71,15 @@ def labels(rep, n, d, mode, base):
     """Unreachable strata stay in the denominator, with feasibility reported."""
     rng = Random(807001+rep)
     faults = []
-    if mode=='sparsePair':
+    if mode in ('sparsePair','sparseNear','sparseRandom'):
         if n<5:
             raise ValueError('need five blocks')
         full = (1<<d)-1
         for j in rng.sample(range(n),n//5):
             m = rng.randrange(1<<d)
-            faults.extend(((j,0,full,m,3),(j,1,full,m^full,3)))
+            offset = (1<<rng.randrange(d) if mode=='sparseNear' else
+                      rng.randrange(1,1<<d) if mode=='sparseRandom' else full)
+            faults.extend(((j,0,full,m,3),(j,1,full,m^offset,3)))
         return faults
     if mode in ('sparse','sparse4','sparse5','sparseExact'):
         width = {'sparse':3,'sparse4':4,'sparse5':5,'sparseExact':d}[mode]
@@ -105,7 +109,7 @@ def labels(rep, n, d, mode, base):
     return faults
 
 
-def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False, neighborhood=False):
+def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False, neighborhood=False, contrasts=False):
     n = len(designs)
     d = len(designs[0]['changes'])
     seed = 812+20*rep
@@ -127,7 +131,7 @@ def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CA
                 if mode!='valid' or normal[0]=='ok':
                     for index,mask,target,kind in conditions[j]:
                         if m&mask == target:
-                            flags.append(ERROR if mode in ('same','sparsePair') else ERROR+str(index))
+                            flags.append(ERROR if mode in ('same','sparsePair','sparseNear','sparseRandom') else ERROR+str(index))
                             detected.setdefault((j,index),(training+len(seen),kind))
                 return (flags[0],flags,()) if flags else normal
             start, cpu = perf_counter(), process_time()
@@ -144,6 +148,9 @@ def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CA
             if neighborhood:
                 extra.update(probes=decision.get('probes',0),reused=decision.get('reused',0),
                              switched_at=decision.get('switched_at'),mixed5=strata[4])
+            if contrasts:
+                extra.update({name:decision.get(name,0) for name in
+                              ('contrast_calls','contrast_reused','contrast_pending','weighted','windows')})
             if locality:
                 trace = result['trace']
                 extra['switches'] = sum(t[0]!=u[0] for t,u in zip(trace,trace[1:]))

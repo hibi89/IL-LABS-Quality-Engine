@@ -60,3 +60,66 @@ class Neighborhood:
 
     def summary(self):
         return dict(reason=self.state,switched_at=self.changes,probes=self.calls,reused=self.reused)
+
+class SecondLook:
+    """One paid contrast per first error, optionally reweight low-incidence observations.
+
+    The callback only supplies observable status. No fault label or distance model
+    is available. A scheduled contrast on the final step remains unexecuted.
+    """
+    def __init__(self, n, d, seed, mode):
+        if mode not in ('close', 'unrelated', 'opposite', 'revisit', 'combined'):
+            raise ValueError('unknown second-look mode')
+        self.n, self.d, self.seed, self.mode = n, d, seed, mode
+        self.counts = {}
+        self.pending = None
+        self.active = False
+        self.calls = self.reused = self.weighted = self.windows = 0
+
+    def promote(self, j):
+        return self.active and self.counts.get(j) == 1
+
+    def prepare(self, j, order, k, guard):
+        if self.pending is None:
+            guard.prepare(j, order, k)
+            self.weighted += int(self.promote(j))
+            return
+        block, mask = self.pending
+        if j != block or mask in order[:k]:
+            raise RuntimeError('inconsistent first-hit contrast')
+        # A simultaneous neighborhood test must not spend a second call.
+        if self.pending in guard.probes:
+            guard.probes.remove(self.pending)
+        if mask in order:
+            order.remove(mask)
+        order.insert(k, mask)
+        self.pending = None
+        self.calls += 1
+
+    def update(self, j, mask, status, seen, step):
+        if status.startswith('error:'):
+            self.counts[j] = self.counts.get(j, 0) + 1
+            if self.counts[j] == 1 and self.mode != 'revisit':
+                rng = Random(self.seed + 17011 * (j + 1))
+                if self.mode == 'close':
+                    offset = 1 << rng.randrange(self.d)
+                elif self.mode == 'unrelated':
+                    offset = rng.randrange(1, 1 << self.d)
+                else:
+                    offset = (1 << self.d) - 1
+                other = mask ^ offset
+                if other in seen:
+                    self.reused += 1
+                else:
+                    self.pending = (j, other)
+        before = self.active
+        if (self.mode in ('revisit', 'combined') and step >= 8*self.n
+                and step % (4*self.n) == 0):
+            self.active = 0 < 4*len(self.counts)*(1 << self.d) < 3*step
+            self.windows += int(self.active)
+        return self.pending is not None or self.active != before
+
+    def summary(self):
+        return dict(contrast=self.mode, contrast_calls=self.calls,
+                    contrast_reused=self.reused, contrast_pending=int(self.pending is not None),
+                    weighted=self.weighted, windows=self.windows)
