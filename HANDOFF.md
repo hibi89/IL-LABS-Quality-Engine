@@ -43,3 +43,7 @@
 ### 2026-12-24 KST · feature/adaptive-budget
 
 기준 feature/multivariable-rotation @ 0a206ffcbbef7aedb8a59654b3caa7e873ea21de. adaptive-demo, adaptive 및 schedule을 추가했다. 결과에 따라 전략과 실험 횟수를 배분하고 예산을 넘지 않도록 검사한다. 기존 경로는 유지했다. compileall, 로컬 unittest 78건, 합성 데모, SQLite 16건 확인. 실제 결함과 경고를 구분한다. 독립 검수와 배포는 미실행이다. 다음 과제는 평가에 사용하지 않은 실제 결함 표본과 실행 비용이 다른 콜백의 검증이다.
+
+### 2026-12-24 KST · feature/experience-transfer
+
+기준 feature/adaptive-budget @ ba3d54e83d2fac05a1144b93a821aa59b3c3e6f6. transfer.learn, prior, transfer 및 선택적 탐색 가중치를 추가했다. 기존 기본 경로 유지. 로컬 compileall, unittest 84건, 합성 데모, SQLite 16건 통과. 이력 없는 경우와 잘못된 이력, 예산, 중복, 개인정보 필드 제외를 검사했다. 타 제품 평가에서 예산에 따라 손해가 발생하므로 실험 옵션 유지. 다음은 독립 제품의 확정 결함으로 재검증. 공식 인수 UNASSESSED, 독립 검수 및 배포 NOT_RUN.

@@ -49,7 +49,7 @@ class _Pool:
         self.queue=deque()
         self.queued=set()
 
-    def next(self,patterns,counts,rewards,step):
+    def next(self,patterns,counts,rewards,step,bias=None):
         while self.queue and self.reductions<len(self.seen)//16:
             m=self.queue.popleft()
             if m not in self.seen:
@@ -59,16 +59,19 @@ class _Pool:
         def gain(m):
             return ((patterns[m]&~self.covered).bit_count()/patterns[m].bit_count()+
                     (self.other[m]&~self.four).bit_count()/self.other[m].bit_count())
+        def score(arm,m):
+            bonus=(bias or {}).get(arm,0.)/(1+counts[arm]/12)
+            return _ucb(rewards[arm],counts[arm],step)+1.25*gain(m)+bonus
         for arm,q in self.order.items():
             while q and q[0] in self.seen:
                 q.popleft()
             m=q[0]
-            value=_ucb(rewards[arm],counts[arm],step)+1.25*gain(m)
+            value=score(arm,m)
             options.append((value,-counts[arm],arm,m))
         # Explicitly target holes left by all prior strategy proposals.
         arm='holes'
         m=max((v for v in self.order['rotation'] if v not in self.seen),key=gain)
-        options.append((_ucb(rewards[arm],counts[arm],step)+1.25*gain(m),-counts[arm],arm,m))
+        options.append((score(arm,m),-counts[arm],arm,m))
         _,_,a,m=max(options)
         return a,m
 
@@ -92,7 +95,7 @@ class _Pool:
         return value
 
 
-def schedule(observe,n,d,budget=None,seed=0):
+def schedule(observe,n,d,budget=None,seed=0,*,bias=None):
     """observe(block, mask) -> status, iterable of signals, hashable output signature."""
     if type(d) is not int or not 2<=d<=8 or type(n) is not int or not 1<=n<=500:
         raise ValueError('invalid design')
@@ -133,7 +136,7 @@ def schedule(observe,n,d,budget=None,seed=0):
                 if m is not None:
                     arm='control'
         if not arm:
-            arm,m=p.next(patterns,counts,rewards,step)
+            arm,m=p.next(patterns,counts,rewards,step,bias)
         status,signals,summary=observe(idx,m)
         signals=tuple(signals)
         value=p.update(m,status,signals,summary,patterns[m])
@@ -153,7 +156,7 @@ def schedule(observe,n,d,budget=None,seed=0):
                 trace=trace,hits=hits,budget=budget)
 
 
-def adaptive(run,rows,count=10,dimension=6,seed=0,budget=None):
+def adaptive(run,rows,count=10,dimension=6,seed=0,budget=None,*,bias=None):
     """budget includes baseline learning, screening and subset checks."""
     designs=list(blocks(rows,count,dimension,seed))
     if not designs:
@@ -179,7 +182,7 @@ def adaptive(run,rows,count=10,dimension=6,seed=0,budget=None):
         cache[j]['values'][m]=y
         return status,sorted(alerts),signature(y)
     result=schedule(observe,len(designs),dimension,
-                    None if budget is None else budget-len(rows),seed)
+                    None if budget is None else budget-len(rows),seed,bias=bias)
     for spec,data in zip(designs,cache):
         spec['axes']=list(spec['changes'])
         full=[m for m in data['status'] if all(s in data['status'] for s in subsets(m))]
