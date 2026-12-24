@@ -163,6 +163,8 @@ def plan(request, adapter):
                 cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records),
                 review=advisory.describe(adapter.review),pairs=pairs,reuse_controls=adapter.reuse_controls)
+    if spec['review'] and 'history' in spec['review']:
+        require(request['clock']==spec['review']['history']['as_of'],'different prediction clock')
     if drill:
         spec['recovery'] = drill
     if type(adapter.oracle) is Reference:

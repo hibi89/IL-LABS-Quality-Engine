@@ -3,6 +3,7 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
 
+from . import drift as periods
 from .calibration import fit,metrics
 from .contracts import digest,label,number,require
 from .risk import Gate,calibrate_gate,decided_gate,triage
@@ -15,6 +16,7 @@ class Review:
     measure: object
     learner: dict
     gate: Gate
+    history: periods.History | None = None
 
 
 def from_history(version,measure,training,controls,*,bins=5,minimum=10,decided_percent=None):
@@ -23,6 +25,15 @@ def from_history(version,measure,training,controls,*,bins=5,minimum=10,decided_p
     gate = (calibrate_gate(model,controls) if decided_percent is None else
             decided_gate(model,controls,percent=decided_percent))
     result = Review(version,measure,model,gate)
+    describe(result)
+    return result
+
+
+def from_windows(version,measure,earlier,recent,controls,*,as_of,max_age,bins=12,minimum=30,
+                 percent=5,ordering='local'):
+    model,gate,history = periods.refresh(earlier,recent,controls,as_of=as_of,max_age=max_age,
+                                        bins=bins,minimum=minimum,percent=percent,ordering=ordering)
+    result = Review(version,measure,model,gate,history)
     describe(result)
     return result
 
@@ -39,7 +50,13 @@ def describe(study):
     gate = study.gate
     require(isinstance(gate,Gate) and gate.conditional and gate.learner==digest(study.learner),
             'inconsistent controls or learner')
-    return dict(version=label(study.version),model=gate.learner,controls=gate.source,
+    extra = {}
+    if study.history is not None:
+        periods.validate(study.history,gate,study.history.as_of)
+        extra.update(history=study.history.describe(),ordering=gate.ordering)
+    else:
+        require(gate.ordering=='score','local ordering requires dated labels')
+    return dict(version=label(study.version),model=gate.learner,controls=gate.source,**extra,
                 negatives=gate.negatives,rank=gate.rank,cutoff=gate.cutoff,
                 control_ids=digest(sorted(gate.heldout_ids)),
                 **({'decided_percent':gate.decided_percent,'decided_controls':gate.decided_controls,
@@ -76,9 +93,12 @@ def review(study,spec,observations):
     if not items:
         return dict(status='HOLD',reason='no_observations')
     known = set(study.learner['ids'])|study.gate.heldout_ids
+    if study.history is not None:
+        known.update(study.history.earlier_ids)
     if any(digest(key) in known for key in seen):
         return dict(status='HOLD',reason='overlapping_samples')
-    result = triage(study.learner,study.gate,items)
+    result = (triage(study.learner,study.gate,items) if study.history is None else
+              periods.apply(study.learner,study.gate,study.history,items,at=study.history.as_of))
     require(describe(study)==spec,'review changed while scoring')
     estimates = result['guarded']
     counts = Counter({k:0 for k in ('positive','negative','held')})

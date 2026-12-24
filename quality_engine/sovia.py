@@ -26,6 +26,7 @@ def options(message):
     keys(payload,('adapter','seed','budget','policy'))
     require(payload['adapter'] in ('local-quota','integer-study','integer-checked',
                                     'timeline-stale','timeline-fixed','rule-pair','review-study',
+                                    'review-shift','review-late','review-expired',
                                     'pair-declared','pair-inferred','pair-reuse','pair-except',
                                     'quota-recheck','quota-regression','quota-overlap','quota-stop'),
             'unregistered adapter')
@@ -33,8 +34,8 @@ def options(message):
     from .campaign import POLICIES
     name = payload['adapter']
     minimum = (93 if name.startswith('timeline-') else 100 if name.startswith('quota-')
-               else 92 if name.startswith('pair-') else
-               {'local-quota':49,'rule-pair':20,'review-study':68}.get(name,26))
+               else 92 if name.startswith('pair-') else 68 if name.startswith('review-') else
+               {'local-quota':49,'rule-pair':20}.get(name,26))
     require(payload['policy'] in POLICIES and minimum<=payload['budget']<=8192,'unsupported settings')
     return {k:v for k,v in payload.items() if k!='adapter'}
 

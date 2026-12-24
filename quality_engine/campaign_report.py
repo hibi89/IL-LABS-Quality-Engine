@@ -207,6 +207,17 @@ def render(report):
             if settings.get('decided_percent') is not None:
                 note += (f"<br>정상 대조군에서 판정한 {settings['decided_controls']}건 중 "
                          f"오경고 {settings['control_flags']}건 · 설정 목표 {settings['decided_percent']}%")
+            history = settings.get('history')
+            if history:
+                changed = len(history['changed_bins'])
+                note += (f"<br>과거와 최근 라벨의 양성 비율 변화 {changed}개 구간"
+                         f" / 비교 가능 {history['compared_bins']}개"
+                         f" · 학습 시점 {history['recent']} · 대조 시점 {history['controls']}"
+                         f" · 평가 시점 {history['as_of']}")
+                if history['expired']:
+                    note += ' · 라벨 사용 기한 경과로 보류'
+                if review['reasons'].get('unsupported_controls'):
+                    note += ' · 정상 대조 근거 부족으로 보류'
             if review['reasons'].get('distribution_shift'):
                 note += ' · 분포 이동으로 보류'
             compare = review['comparison']

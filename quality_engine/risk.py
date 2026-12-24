@@ -21,6 +21,7 @@ class Gate:
     decided_controls: int = 0
     control_flags: int = 0
     checks: int = 0
+    ordering: str = 'score'
 
 
 def upper_rank(n, *, conditional=True):
@@ -61,13 +62,36 @@ def calibrate_gate(model, controls, *, conditional=True):
                 negatives[k-1] if k else None,conditional)
 
 
-def decided_gate(model, controls, *, percent=5):
+def priority(model, score, ordering):
+    """Sort supported alerts only. Neighbor slopes can run in either direction."""
+    require(ordering in ('score','local'), 'unknown alert order')
+    number(score,0,1)
+    if ordering=='score':
+        return score
+    counts = model['counts']
+    position = score*len(counts)
+    i = min(len(counts)-1,int(position))
+
+    def rate(j):
+        total,positive = counts[j]
+        return (positive+1)/(total+2)
+
+    left = i-1 if i>0 and counts[i-1][0]>=model['minimum'] else i
+    right = i+1 if i+1<len(counts) and counts[i+1][0]>=model['minimum'] else i
+    slope = (rate(right)-rate(left))/max(1,right-left)
+    # The extrapolation is in [-.5, 1.5]. Clipping would collapse extreme
+    # scores into a single tie. This is a priority, not a probability.
+    return (.5+rate(i)+(position-i-.5)*slope)/2
+
+
+def decided_gate(model, controls, *, percent=5, ordering='score'):
     """Screen strict-to-loose cutoffs, stopping at the first unsupported one.
 
     For a *fixed* cutoff condition on the number of decided normal controls.
     Use a lower-tail binomial test of the null that the false-alarm fraction
     among decisions is at least the target. Never re-order or skip ahead.
     """
+    require(ordering in ('score','local'), 'unknown alert order')
     require(type(percent) is int and percent in (4,5), 'use a preselected 4 or 5 percent target')
     _check(controls)
     ids = frozenset(digest(r['id']) for r in controls)
@@ -77,7 +101,7 @@ def decided_gate(model, controls, *, percent=5):
     for score in negatives:
         verdict = predict(model, score)['decision']
         if verdict is True:
-            positive.append(score)
+            positive.append(priority(model,score,ordering))
         elif verdict is False:
             tn += 1
     positive.sort()
@@ -90,7 +114,7 @@ def decided_gate(model, controls, *, percent=5):
             break
         cutoff, selected = threshold, fp
     return Gate(digest(model), digest(controls), ids, len(negatives), None, cutoff, True,
-                percent, tn+selected, selected, checks)
+                percent, tn+selected, selected, checks, ordering)
 
 
 def triage(model,gate,items):
@@ -99,6 +123,8 @@ def triage(model,gate,items):
     """
     require(isinstance(gate,Gate) and gate.learner==digest(model),'gate does not match learner')
     require(type(items) is list and 0<len(items)<=100000,'invalid audit sample')
+    require(gate.ordering in ('score','local') and
+            (gate.ordering=='score' or gate.decided_percent is not None),'invalid gate order')
     seen, scores = set(), []
     for item in items:
         keys(item,('id','score'))
@@ -119,12 +145,13 @@ def triage(model,gate,items):
         if record['decision'] is True:
             if gate.cutoff is None:
                 reason = 'few_negatives'
-            elif score<=gate.cutoff:
+            elif priority(model,score,gate.ordering)<=gate.cutoff:
                 reason = 'negative_control'
         guarded.append(dict(record,decision=None,reason=reason) if reason else record.copy())
     return dict(drift=drift,unrestricted=predictions,guarded=guarded,
                 controls=gate.negatives,rank=gate.rank,conditional=gate.conditional,
                 source=gate.source,cutoff=gate.cutoff,
+                **({'ordering':gate.ordering} if gate.ordering!='score' else {}),
                 **({'decided_percent':gate.decided_percent,'decided_controls':gate.decided_controls,
                     'control_flags':gate.control_flags,'checks':gate.checks}
                    if gate.decided_percent is not None else {}))
