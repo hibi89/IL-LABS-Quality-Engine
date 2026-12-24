@@ -34,6 +34,8 @@ class Journal:
         self.rows = []
         self.size = 0
         self.phases = Counter()
+        self.before_call = None
+        self.wall_ns = self.cpu_ns = 0
         self.identity = identity
         self.tip = identity
         state, = db.execute('SELECT payload FROM header WHERE id=1').fetchone()
@@ -56,6 +58,8 @@ class Journal:
                     'corrupt call history')
             self.rows.append(row)
             self.phases[row['phase']] += row['units']
+            self.wall_ns += row['wall_ns']
+            self.cpu_ns += row['cpu_ns']
             self.tip = checksum
         require(type(head['count']) is int and head['count']==len(self.rows) and
                 sum(self.phases.values())<=limit and head['tip']==self.tip,'incomplete journal')
@@ -89,6 +93,9 @@ class Journal:
             raise Diverged('unexpected call or budget exceeded')
         if self.stop_after is not None and self.new+units>self.stop_after:
             raise Pause(phase,request,units)
+        if self.before_call is not None:
+            # External readers may stop here. No in-process callback has begun yet.
+            self.before_call(phase,request,units)
         with self.db:
             self._header(pending=key)
         start,cpu = perf_counter_ns(),process_time_ns()
@@ -105,6 +112,8 @@ class Journal:
         self.cursor += 1
         self.rows.append(stored)
         self.phases[phase] += units
+        self.wall_ns += stored['wall_ns']
+        self.cpu_ns += stored['cpu_ns']
         self.tip = digest([self.tip,self.cursor,stored])
         with self.db:
             self.db.execute('INSERT INTO calls VALUES(?,?,?)',(self.cursor,payload,self.tip))
@@ -137,8 +146,7 @@ class Journal:
         paid = sum(self.phases.values())
         return dict(calls=paid,phases=dict(self.phases),budget=self.limit,
                     remaining=self.limit-paid,
-                    callback_ns=sum(x['wall_ns'] for x in self.rows),
-                    callback_cpu_ns=sum(x['cpu_ns'] for x in self.rows))
+                    callback_ns=self.wall_ns,callback_cpu_ns=self.cpu_ns)
 
 
 @contextmanager

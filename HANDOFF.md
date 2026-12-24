@@ -93,3 +93,5 @@ QE16-006 · 같은 실행의 음성 대조 재사용은 명시한 결정적 어�
 QE12-003 · global: 접두사와 binding 간선을 추가했다. 함수가 같아도 모듈 값이 바뀌면 해당 지점에서 양쪽 영향 범위를 찾는다. 동적 할당과 미해결 범위는 수동 확인한다.
 
 QE20-008 · python -B -m examples.external runs/external 후 python -B -m quality_engine verify-run runs/external. 15호출, 순서에 따른 합계 위반, 원본 HOLD. 표준 입출력 중 EOF와 파일 재개는 tests.test_channel 참조. 기존 장부 복구는 생성한 엔진과 Python 버전을 유지한다.
+
+QE20-009 · --stream이 한 연결 안에서 이미 확정한 기록을 반복 재생하지 않는다. 대화 중에는 작성자 잠금이 유지된다. EOF와 출력 오류로 중지한 뒤 verify-run으로 현재 대기 요청을 검산한다.

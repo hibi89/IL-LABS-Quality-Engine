@@ -123,3 +123,8 @@ if __name__=='__main__':
     directory = ROOT/'QE20-008'
     measurements = list(table(directory/'pairs.csv'))
     print('QE20-008',len(measurements),match(directory/'summary.csv',channel_summary(measurements)))
+
+    from .long_exchange import summary as long_summary
+    directory = ROOT/'QE20-009'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE20-009',len(measurements),match(directory/'summary.csv',long_summary(measurements)))

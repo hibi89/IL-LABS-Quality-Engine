@@ -1,7 +1,7 @@
-"""Demand-driven, file-only callback exchange for separate trusted environments."""
+"""Demand-driven, offline callback exchange for separate trusted environments."""
 from pathlib import Path
 
-from .campaign import Adapter, audit
+from .campaign import Adapter, _audit, audit
 from .campaign_report import export
 from .contracts import canonical, decode_json, keys, pretty, require
 from .equivalence import Equivalence
@@ -56,17 +56,20 @@ def _settings(spec):
     return spec,settings
 
 
-def advance(spec, folder, answer=None):
-    """Issue one job at a time. Refuse stale, future, mismatched and duplicate replies."""
-    root = Path(folder)
-    spec,settings = _settings(spec)
-    require(spec.get('policy') in ('legacy7','window11','projection15','diverse15','hull15','serial15','group15','round15','cyclic15','neighbor15'),
-            'unsupported offline policy')
-    require(not root.is_symlink(),'invalid exchange root')
-    if answer is not None:
-        require(root.is_dir(),'start an exchange first')
+class _Response:
+    """Consume only the answer validated for the current job."""
+
     outcome = None
-    def observe(i,x):
+
+    def accept(self, job, answer):
+        supplied = unpack(answer,'QE.OBSERVATION')
+        keys(supplied,('job_id','outcome'))
+        require(supplied['job_id']==job['checksum'],'unexpected job identity')
+        _validate(supplied['outcome'])
+        self.outcome = supplied['outcome']
+
+    def __call__(self, i, x):
+        outcome,self.outcome = self.outcome,None
         if outcome is None:
             raise RuntimeError('no authorized observation')
         if outcome['status']=='rejected':
@@ -76,46 +79,70 @@ def advance(spec, folder, answer=None):
         if outcome['status']=='error':
             raise ExternalFailure()
         return outcome['value']
-    adapter = Adapter(spec['adapter'],'v2' if settings else 'v1','unassessed',observe,**settings)
+
+
+def _prepare(spec, folder):
+    root = Path(folder)
+    spec,settings = _settings(spec)
+    require(spec.get('policy') in ('legacy7','window11','projection15','diverse15','hull15',
+                                   'serial15','group15','round15','cyclic15','neighbor15'),
+            'unsupported offline policy')
+    require(not root.is_symlink(),'invalid exchange root')
+    adapter = Adapter(spec['adapter'],'v2' if settings else 'v1','unassessed',_Response(),**settings)
+    return root,spec,adapter
+
+
+def _persist(root, result):
+    path = root/'jobs'
+    require(not path.is_symlink(),'invalid job folder')
+    path.mkdir(exist_ok=True)
+    job = _message(result)
+    file = path/(str(result['next_job']['index'])+'.json')
+    require(not file.is_symlink(),'invalid job path')
+    content = pretty(job).encode('utf8')
+    if file.exists():
+        require(file.read_bytes()==content,'existing job differs')
+    else:
+        with file.open('xb') as target:
+            target.write(content)
+    return job
+
+
+def advance(spec, folder, answer=None):
+    """Issue one job at a time. Refuse stale, future, mismatched and duplicate replies."""
+    root,spec,adapter = _prepare(spec,folder)
+    if answer is not None:
+        require(root.is_dir(),'start an exchange first')
     result = audit(spec,adapter,root,resume=root.exists(),stop_after=0)
     if answer is not None:
         require(result['status']=='PAUSED','exchange already completed')
-        supplied = unpack(answer,'QE.OBSERVATION')
-        keys(supplied,('job_id','outcome'))
-        require(supplied['job_id']==_message(result)['checksum'],'unexpected job identity')
-        outcome = supplied['outcome']
-        _validate(outcome)
+        adapter.run.accept(_persist(root,result),answer)
         result = audit(spec,adapter,root,resume=True,stop_after=1,
                        expected_tip=result['evidence_id'])
     if result['status']=='PAUSED':
-        path = root/'jobs'
-        require(not path.is_symlink(),'invalid job folder')
-        path.mkdir(exist_ok=True)
-        job = _message(result)
-        result['job'] = job
-        file = path/(str(result['next_job']['index'])+'.json')
-        require(not file.is_symlink(),'invalid job path')
-        content = pretty(job).encode('utf8')
-        if file.exists():
-            require(file.read_bytes()==content,'existing job differs')
-        else:
-            with file.open('xb') as stream:
-                stream.write(content)
+        result['job'] = _persist(root,result)
     else:
         export(root,result)
     return result
 
+
 def stream(spec, folder, incoming, outgoing):
-    """Send one durable job, await one response. Never start the other process."""
-    result = advance(spec,folder)
-    while result['status']=='PAUSED':
-        outgoing.write(canonical(result['job'])+b'\n')
+    """Replay the prefix once and keep the same writer until EOF or completion."""
+    root,spec,adapter = _prepare(spec,folder)
+    def exchange(checkpoint):
+        job = _persist(root,checkpoint)
+        outgoing.write(canonical(job)+b'\n')
         outgoing.flush()
         line = incoming.readline(1_000_001)
         if line==b'':
-            return 3
+            return False
         require(len(line)<=1_000_000 and line.endswith(b'\n'),'incomplete or oversized response')
-        result = advance(spec,folder,decode_json(line))
+        adapter.run.accept(job,decode_json(line))
+        return True
+    result = _audit(spec,adapter,root,resume=root.exists(),exchange=exchange)
+    if result['status']=='PAUSED':
+        return 3
+    export(root,result)
     outgoing.write(canonical(result_message(result))+b'\n')
     outgoing.flush()
     return 1 if result['status']=='HOLD' else 0

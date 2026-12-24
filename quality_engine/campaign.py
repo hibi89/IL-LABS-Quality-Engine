@@ -424,16 +424,18 @@ def _execute(adapter, spec, designs, log):
 
 
 def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_tip=None):
+    return _audit(request,adapter,folder,resume=resume,stop_after=stop_after,expected_tip=expected_tip)
+
+
+def _audit(request, adapter, folder, *, resume, stop_after=None, expected_tip=None, exchange=None):
+    """The optional local exchange only handles durable, single-unit external requests."""
     spec,designs = plan(deepcopy(request),adapter)
     with journal(folder,spec,resume=resume,stop_after=stop_after) as log:
         require(expected_tip is None or expected_tip==log.tip,'stale evidence prefix')
         common = dict(schema=1,run_id=request['run_id'],plan_id=log.identity,
                       revision=request['revision'],policy=request['policy'],graph=spec['graph'],
                       transfer=spec['transfer'],release='NOT_AUTHORIZED',independent='NOT_RUN')
-        try:
-            result = _execute(adapter,spec,designs,log)
-        except Pause as paused:
-            phase, next_input, units = paused.args
+        def checkpoint(phase, next_input, units):
             next_job = dict(phase=phase,index=log.index+1,request=next_input)
             if units>1:
                 next_job['units'] = units
@@ -441,6 +443,16 @@ def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_t
                           evidence_id=log.tip,next_job=next_job)
             log.checkpoint(result)
             return result
+        if exchange is not None:
+            def deliver(phase, next_input, units):
+                require(units==1,'unsupported grouped external request')
+                if not exchange(checkpoint(phase,next_input,units)):
+                    raise Pause(phase,next_input,units)
+            log.before_call = deliver
+        try:
+            result = _execute(adapter,spec,designs,log)
+        except Pause as paused:
+            return checkpoint(*paused.args)
         result.update(common,costs=log.costs(),evidence_id=log.tip)
         result['result_id'] = log.finish(result)
         return result
