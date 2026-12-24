@@ -166,3 +166,8 @@ if __name__=='__main__':
     traces = read(directory/'traces.json')
     print('QE14-003', len(measurements), match(directory/'summary.csv',
                                               order_summary(measurements, traces)))
+
+    from .reference_study import summary as reference_summary
+    directory = ROOT/'QE13-006'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE13-006',len(measurements),match(directory/'summary.csv',reference_summary(measurements)))
