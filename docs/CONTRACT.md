@@ -1,0 +1,109 @@
+# 시험 계약 v1
+
+## 파일 흐름
+
+```mermaid
+flowchart TD
+    A[고정 시험 명세] --> B[plan]
+    B --> C[jobs.json]
+    C --> D[격리된 로컬 시험]
+    D --> E[관측 파일]
+    E --> F[check]
+    A --> F
+    F --> G[HTML과 JSON 보고서]
+    F --> H[관제 요약 파일]
+```
+
+명세는 검사자 쪽에 보관합니다. `jobs.json`에는 실행 입력과 ID만 전달하고 기대값은 자동으로 넣지 않습니다. 사례 이름과 입력만으로 답을 추측할 수도 있으므로 독립 시험에서는 비공개 사례를 따로 만드세요.
+
+## 최소 계약
+
+아래 내용을 `example.local.json`에 저장합니다. 입력 파일은 UTF-8 JSON이며 UTF-8 BOM도 읽습니다.
+
+```json
+{
+  "schema": 1,
+  "project": "gate-demo",
+  "checks": [
+    {
+      "id": "scope",
+      "part": "access",
+      "cases": [
+        {"input": {"owner": "red", "viewer": "blue"}, "expect": false},
+        {"input": {"owner": "red", "viewer": "red"}, "expect": true}
+      ]
+    }
+  ]
+}
+```
+
+```powershell
+python -m quality_engine plan example.local.json --out runs/gate
+```
+
+실제 검사는 다음 [SQLite 어댑터](../examples/sqlite_pilot.py)와 같은 방식으로 프로젝트의 로컬 시험 환경에 연결합니다. 예제에서는 순수 함수 하나를 직접 호출합니다. 아래 코드를 저장소 루트의 임시 Python 파일에서 실행할 수 있습니다.
+
+```python
+from pathlib import Path
+from quality_engine.adapter import capture
+from quality_engine.contracts import read, pretty
+
+request = read("runs/gate/jobs.json")
+
+def can_view(data):
+    return data["owner"] == data["viewer"]
+
+observed = {
+    "schema": 1,
+    "project": request["project"],
+    "plan_id": request["plan_id"],
+    "source": "synthetic",
+    "runs": [capture(request, "build-1", can_view)]
+}
+with Path("runs/gate/observations.json").open("x", encoding="utf-8") as out:
+    out.write(pretty(observed))
+```
+
+```powershell
+python -m quality_engine check example.local.json runs/gate/observations.json --revision build-1 --out runs/gate/review
+```
+
+새 판본을 비교할 때는 고정 명세로 수집한 새 파일을 첫 번째 관측 파일로, 과거 묶음을 `--previous`에 줍니다. 판본 순서는 사용자가 제출한 배열의 순서입니다. 두 파일 사이에 겹치는 판본은 허용하지 않습니다.
+
+```powershell
+python -m quality_engine check example.local.json runs/next/observations.json --revision build-2 --previous runs/gate/observations.json
+```
+
+## 명세 필드
+
+최상위 `schema`는 정수 1, `project`는 공개해도 되는 별칭입니다. ID는 영숫자로 시작하는 영문자·숫자·점·밑줄·하이픈 조합으로 최대 80자입니다. `ledger`, `checks`, `scenes` 중 하나 이상으로 실제 시험을 지정합니다.
+
+| 항목 | 입력과 판정 |
+|---|---|
+| `checks[]` | 고유한 `id`, 책임 파트 `part`, 하나 이상의 `cases`를 지정합니다. 각 사례는 `input`과 독립적으로 결정한 `expect`로 구성합니다. 파트명 ledger와 ui는 예약어입니다. |
+| `ledger` | 한 업무 범위의 입고 2~5건을 `lots`에 ID별 양의 정수로 넣습니다. `replay`는 중복 수신할 ID, `return_units`는 총량 이하의 양의 정수입니다. RETURN과 TWIN은 예약 ID입니다. |
+| `scenes[]` | 고유 `id`, 업무 입력 `input`, 기대 사실 `facts`, 측정 기준 `bands`를 지정합니다. 기준은 각 지표의 [양의 목표, 음이 아닌 허용 오차]입니다. |
+| `matrix` | 화면에 공통 적용할 독립 환경 변수 `factors`와 `mode`를 지정합니다. `pairwise`는 모든 값 쌍, `full`은 모든 조합입니다. `pinned`로 반드시 넣을 전체 조합을 우선 배치합니다. `stride` 기본값은 1입니다. |
+
+[통합 예시](../examples/pilot.json)에서 입고 요청은 `{"events":[{"id":"A","units":30}, ...]}`처럼 전달됩니다. 응답은 `{"state":"ok","net":76}` 또는 `{"state":"conflict","net":null}` 형태입니다. 여러 조직·통화·주문을 섞는 시험은 별도 checks와 어댑터로 분리하세요. 이 회계 예제는 단일 범위의 정수 수량만 다룹니다.
+
+화면에는 `scene`과 `environment`가 전달됩니다. 환경을 실제로 적용하고 다음 형식으로 관측값을 반환합니다.
+
+```json
+{
+  "facts": {"days": 5, "clause": "R8", "status": "current"},
+  "metrics": {"font_px": 16, "gap_px": 12, "button_px": 40}
+}
+```
+
+예상 결과가 달라져야 하는 권한이나 날짜는 장면을 나눕니다. 같은 장면의 환경 조합은 같은 업무 결과와 수치 허용 범위를 공유합니다. 시험 불가능한 조합의 자동 제외는 지원하지 않습니다. 서로 호환되는 조건만 한 명세로 묶으세요.
+
+## 관측과 신뢰 경계
+
+- 관측 파일은 `schema`, `project`, `plan_id`, `source`, `runs`만 받습니다. 출처는 합성 환경인 `synthetic` 또는 관측을 수집한 `local`입니다. 서로 다른 출처를 섞을 수 없습니다.
+- 각 실행은 고유 `revision`과 `observations` 배열로 구성합니다. 각 항목에는 `id`와 `value` 또는 `error` 중 하나만 넣습니다. 실제 JSON null을 받았을 때도 value를 생략하지 않습니다.
+- `timeout`과 `crash`는 실패, `unavailable`과 누락은 미실행입니다. `capture`는 발생한 예외를 분류합니다. 자체적으로 타임아웃을 걸거나 코드를 격리하지 않으므로 어댑터는 별도의 신뢰된 환경에서 실행하세요.
+- `plan_id`는 정렬된 명세·작업·기대값의 SHA-256입니다. `evidence_id`는 제출한 관측 묶음의 SHA-256입니다. 지문은 비교를 돕습니다. 측정값의 진위, 실제 실행 여부, 빌드 출처는 별도로 검증해야 합니다. 판본에는 실제 빌드 ID나 고정 커밋 SHA를 권장합니다.
+- 일반 값은 객체 키 순서를 제외하고 엄격하게 비교합니다. 배열 순서, 1과 true, 1과 1.0도 구별합니다. 화면 수치만 지정한 절대 오차를 허용합니다.
+- 입력은 파일당 16 MB, 확장 사례·기대값은 총 8 MB, 작업은 최대 4,096건입니다. 환경은 1~10개 축, 축별 1~64개 수준, 총 4,096조합 이내입니다. 이력은 100판본 이내, 판본 수 × 작업 수는 50,000 이하입니다.
+- 원본과 출력 경로를 분리하세요. 출력 중 오류가 발생한 폴더는 불완전할 수 있습니다. 종료 코드 2인 경우 소비하지 마세요. 공개할 자료는 합성 예제만 선별합니다.
