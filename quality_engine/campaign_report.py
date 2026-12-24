@@ -209,12 +209,25 @@ def render(report):
                          f"오경고 {settings['control_flags']}건 · 설정 목표 {settings['decided_percent']}%")
             history = settings.get('history')
             if history:
-                changed = len(history['changed_bins'])
-                note += (f"<br>과거와 최근 라벨의 양성 비율 변화 {changed}개 구간"
-                         f" / 비교 가능 {history['compared_bins']}개"
-                         f" · 학습 시점 {history['recent']} · 대조 시점 {history['controls']}"
-                         f" · 평가 시점 {history['as_of']}")
-                if 'probe_at' in history:
+                if 'selected_bins' in history:
+                    bins = history['selected_bins']
+                    sources = ' · '.join(f"이력 {i+1}에서 {bins.count(i)}개"
+                                        for i in range(len(history['periods'])))
+                    note += (f"<br>점수 구간 {len(bins)}개 중 {sources} · 보류 {bins.count(None)}개"
+                             f"<br>사전 검산 시점 {history['probe_at']} · 공통 점수 "
+                             f"{history['common']} / {history['labeled']}건"
+                             f" · 새 대조 시점 {history['controls']} · 평가 시점 {history['as_of']}")
+                    if history['reason']=='insufficient_probe':
+                        note += ' · 검산 표본이 부족해 보류'
+                    elif history['reason']=='unfamiliar_profile':
+                        note += ' · 일치하는 이력이 없어 보류'
+                else:
+                    changed = len(history['changed_bins'])
+                    note += (f"<br>과거와 최근 라벨의 양성 비율 변화 {changed}개 구간"
+                             f" / 비교 가능 {history['compared_bins']}개"
+                             f" · 학습 시점 {history['recent']} · 대조 시점 {history['controls']}"
+                             f" · 평가 시점 {history['as_of']}")
+                if 'selected' in history:
                     note += (f"<br>사전 검산 시점 {history['probe_at']} · 공통 점수 "
                              f"{history['common']} / {history['labeled']}건 · 선택한 이력 "
                              f"{history['selected']+1} / {len(history['periods'])}개"

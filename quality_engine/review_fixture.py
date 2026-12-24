@@ -68,3 +68,31 @@ def period_example(name,seed,policy,budget):
     request,adapter = example(seed,policy,budget)
     request.update(run_id=name,clock=5,adapter=name,revision='sensor-v3')
     return request,replace(adapter,name=name,version='sensor-v3',run=run,review=study)
+
+
+def local_example(name,seed,policy,budget):
+    from dataclasses import replace
+    from .advisory import from_local
+    from .drift import Panel
+    from .recurrence import prepare
+
+    def truth(t,index,third):
+        if t<4:
+            return (index>=2)!=(t<2)
+        if name=='review-partial' and index==2:
+            return third
+        return bool(index%2)!=(name=='review-delayed' and t==6)
+
+    def panel(t,n):
+        return Panel(t,[dict(id=f'local{t}.{i}',score=(i%4+.5)/4,
+                             label=truth(t,i%4,bool(i//4%2))) for i in range(n)])
+
+    def run(i,x):
+        index = int(x['a'])+2*int(x['b'])
+        return dict(value=int(truth(6,index,x['c'])),risk=(index+.5)/4)
+
+    archive = prepare([(panel(0,480),panel(1,480)),(panel(2,480),panel(3,480))],bins=4)
+    study = from_local('local-v1',lambda y:y['risk'],archive,panel(4,240),panel(5,1200),as_of=6)
+    request,adapter = example(seed,policy,budget)
+    request.update(run_id=name,clock=6,adapter=name,revision='sensor-v4')
+    return request,replace(adapter,name=name,version='sensor-v4',run=run,review=study)

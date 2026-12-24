@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from . import drift as periods
-from . import recurrence
+from . import local_calibration, recurrence
 from .calibration import fit,metrics
 from .contracts import digest,label,number,require
 from .risk import Gate,calibrate_gate,decided_gate,triage
@@ -17,7 +17,7 @@ class Review:
     measure: object
     learner: dict
     gate: Gate
-    history: periods.History | recurrence.Selection | None = None
+    history: periods.History | recurrence.Selection | local_calibration.Routing | None = None
 
 
 def from_history(version,measure,training,controls,*,bins=5,minimum=10,decided_percent=None):
@@ -48,7 +48,18 @@ def from_periods(version,measure,archive,probe,*,as_of,max_age,max_probe_age=1,m
     return study
 
 
+def from_local(version,measure,archive,probe,controls,*,as_of,max_age=7,minimum_probe=30):
+    """Use only screened bins, always guarded with fresh independent controls."""
+    model,gate,history = local_calibration.route(archive,probe,controls,as_of=as_of,
+                                                max_age=max_age,minimum_probe=minimum_probe)
+    study = Review(version,measure,model,gate,history)
+    describe(study)
+    return study
+
+
 def _period_module(history):
+    if type(history) is local_calibration.Routing:
+        return local_calibration
     return recurrence if type(history) is recurrence.Selection else periods
 
 
@@ -69,6 +80,8 @@ def describe(study):
         _period_module(study.history).validate(study.history,gate,study.history.as_of)
         if type(study.history) is recurrence.Selection:
             require(study.history.rule=='checked','unchecked period comparison')
+        if type(study.history) is local_calibration.Routing:
+            require(study.history.uniform,'research comparison only')
         extra.update(history=study.history.describe(),ordering=gate.ordering)
     else:
         require(gate.ordering=='score','local ordering requires dated labels')

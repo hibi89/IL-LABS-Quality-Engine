@@ -101,7 +101,7 @@ def _value(row,k):
     return None if row[k] in (None,'') else float(row[k])
 
 
-def _validate(row):
+def validate_counts(row):
     tp,tn,fp,fn,hp,hn = (int(row[k]) for k in
                          ('tp','tn','fp','fn','held_positive','held_negative'))
     require(min(tp,tn,fp,fn,hp,hn)>=0 and tp+tn+fp+fn+hp+hn==int(row['total'])==1200
@@ -110,6 +110,11 @@ def _validate(row):
                     ('precision',tp,tp+fp),('recall',tp,tp+fn),('fnr',fn,tp+fn),
                     ('overall_recall',tp,tp+fn+hp),('hold',hp+hn,1200)):
         require(_value(row,key)==(a/b if b else None),'incorrect denominator '+key)
+    return hp+hn
+
+
+def _validate(row):
+    held = validate_counts(row)
     n = PROBES.get(row['method'],0)
     require(int(row['probe_used'])==n and int(row['labels'])==(9600+n if n else 4800),
             'incorrect cost')
@@ -118,7 +123,7 @@ def _validate(row):
         require(0<=int(row['common'])<=n and
                 0<=int(row['probe_flags'])<=int(row['probe_negatives'])<=n,'invalid probe')
         if row['reason']:
-            require(hp+hn==1200 and int(row['scored'])==0,'ignored hold')
+            require(held==1200 and int(row['scored'])==0,'ignored hold')
 
 
 def summary(rows,reps=REPS):
@@ -151,14 +156,18 @@ def summary(rows,reps=REPS):
                                                                 ('fn','tn'),('held_negative','held_positive'),
                                                                 ('held_positive','held_negative'))),
                             'changed predictions before future labels')
-    for mode in MODES:
-        for method in METHODS:
+    yield from paired_metrics(lookup,reps,MODES,METHODS,METRICS,('recent4','loss'))
+
+
+def paired_metrics(lookup,reps,modes,methods,metrics,baselines):
+    for mode in modes:
+        for method in methods:
             group = [lookup[i,mode,method] for i in reps]
-            for metric in METRICS:
+            for metric in metrics:
                 values = [_value(r,metric) for r in group]
                 data = [v for v in values if v is not None]
                 stats = {}
-                for baseline in ('recent4','loss'):
+                for baseline in baselines:
                     controls = [_value(lookup[i,mode,baseline],metric) for i in reps]
                     d = [a-b for a,b in zip(values,controls,strict=True) if a is not None and b is not None]
                     stats['paired_'+baseline] = len(d)

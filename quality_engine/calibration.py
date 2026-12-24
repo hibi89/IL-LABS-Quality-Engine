@@ -43,11 +43,16 @@ def shift(model, scores):
     for score in scores:
         if score is not None:
             current[_bucket(model,score)] += 1
-    total = sum(n for n,_ in model['counts'])
+    baseline = model.get('score_counts')
+    if baseline is None:
+        baseline = [n for n,_ in model['counts']]
+    require(type(baseline) is list and len(baseline)==len(current)
+            and all(type(n) is int and n>=0 for n in baseline),'invalid score distribution')
+    total = sum(baseline)
     observed = sum(current)
     if not total or observed<model['minimum']:
         return None
-    return .5*sum(abs(a/total-b/observed) for (a,_),b in zip(model['counts'],current))
+    return .5*sum(abs(a/total-b/observed) for a,b in zip(baseline,current,strict=True))
 
 
 def predict(model, score, *, drift=0., threshold=.25, positive=.5):

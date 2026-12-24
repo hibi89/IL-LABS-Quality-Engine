@@ -28,6 +28,7 @@ def options(message):
                                     'timeline-stale','timeline-fixed','rule-pair','review-study',
                                     'review-shift','review-late','review-expired',
                                     'review-return','review-novel','review-after',
+                                    'review-local','review-partial','review-delayed',
                                     'pair-declared','pair-inferred','pair-reuse','pair-except',
                                     'quota-recheck','quota-regression','quota-overlap','quota-stop'),
             'unregistered adapter')
