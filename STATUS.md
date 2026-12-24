@@ -1,5 +1,10 @@
 # 검증 상태 · 2026-12-25 KST
 
+## 2차 · 동시 기록 검산 추가
+
+[현행 10e4bb0](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/10e4bb0da52865dc7ac7250ee7ddfa252e3b99bd)에서 전체 319개, SQLite 16건, 21개 실험 재검산을 확인했다. [동시 쓰기](docs/OVERLAP.md) 600회 중 정상 오탐 0, 세 변형 모두 검출했다. [희소 탐색](docs/CENSUS.md)은 480회에서 세 복수 조건 평균이 nearD보다 12.83%p 높았다. 660회에서 무작위 두 점은 combined보다 23.08%p 낮았다. QE15-013은 별도 가설로 등록했다. 기본 정책 7과 독립 검수·출시 판단은 유지한다.
+
+
 ## 2차 진행 중
 
 현행 실행 코드 [2f8cda3](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2f8cda39ebb0b845b57d7a420117a2e56b259c80). [공통 오답 48/48 대조](docs/REFERENCE.md), [별도 프로세스 판독으로 세 오류 각각 150/150 검출](docs/RECOVERY.md), [사전 반전과 뒤늦은 반전의 비교](docs/DRIFT.md)까지 추가했다. 시점 대조 이후 갑자기 바뀐 정답에서 평균 판정 내 오탐률 59.38%로 미달했다. 현재 자문 전용이다. QE15-012는 사전 등록 단계다.

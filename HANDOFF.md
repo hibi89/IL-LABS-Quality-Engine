@@ -1,5 +1,10 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
+## 재개 2차 · 전수 블록과 겹치는 수정
+
+현재 실행 코드 [10e4bb0](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/10e4bb0da52865dc7ac7250ee7ddfa252e3b99bd). 319개 자체 검사, SQLite 16건, 실험 21개 재계산. [QE15-012](docs/CENSUS.md)와 [QE14-005](docs/OVERLAP.md)의 대조와 손실을 확인한 후 [QE15-013](EXPERIMENT_REGISTRY.md)의 독립 시드로 단일 여부를 구별하는 방식을 구현한다. 수치가 있는 이전 회차의 기록을 보존한다.
+
+
 ## 재개 2차 · 시점 분리까지
 
 진행 중 실행 코드 [2f8cda3](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2f8cda39ebb0b845b57d7a420117a2e56b259c80)에서 [독립 검산](docs/REFERENCE.md), [실제 저장과 재열기](docs/RECOVERY.md), [시점 대조](docs/DRIFT.md)를 연결했다. 295개 자체 검사와 SQLite 16건, 19개 실험의 재집계를 확인했다. 다음은 QE15-012 전수 음성 이후의 복수 오류 탐색이다. 구현 전 [원장](EXPERIMENT_REGISTRY.md)에 시드·수용 기준을 고정했다. 기본 정책·출시 판단은 유지한다.

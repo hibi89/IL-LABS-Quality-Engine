@@ -4,6 +4,8 @@
 
 [독립 문서로 공통 오답 대조하기](docs/REFERENCE.md) · [중단 후 저장 상태 확인하기](docs/RECOVERY.md) · [분포 변화와 오경고 확인하기](docs/DRIFT.md)
 
+[희소 오류 탐색](docs/CENSUS.md) · [겹친 요청과 실제 저장 상태](docs/OVERLAP.md)
+
 ## 자율 탐색과 수정 검증을 처음 실행할 때
 
 [빠른 설치와 로컬 연결](docs/CAMPAIGN.md) · [현재 단계와 성능 한계](STATUS.md) · [새 사본 검증](docs/VALIDATION.md) · [개발 인계](HANDOFF.md)

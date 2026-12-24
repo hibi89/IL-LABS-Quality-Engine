@@ -182,3 +182,14 @@ if __name__=='__main__':
     directory = ROOT/'QE17-008'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE17-008',len(measurements),match(directory/'summary.csv',window_summary(measurements)))
+
+    from .census_study import summary as census_summary
+    directory = ROOT/'QE15-012'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE15-012',len(measurements),match(directory/'summary.csv',census_summary(measurements)))
+
+    from .overlap import summary as overlap_summary
+    directory = ROOT/'QE14-005'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE14-005',len(measurements),match(directory/'summary.csv',
+                                           overlap_summary(measurements,read(directory/'traces.json'))))
