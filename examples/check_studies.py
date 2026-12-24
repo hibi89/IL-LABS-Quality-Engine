@@ -150,9 +150,9 @@ if __name__=='__main__':
     print('QE19-004',len(measurements),match(directory/'summary.csv',recheck_cost_summary(measurements)))
 
     from .decision_cost import summary as decision_cost_summary
-    directory = ROOT/'QE17-006'
+    directory = ROOT/'QE17-007'
     measurements = list(table(directory/'pairs.csv.gz'))
-    print('QE17-006',len(measurements),match(directory/'summary.csv',decision_cost_summary(measurements)))
+    print('QE17-007',len(measurements),match(directory/'summary.csv',decision_cost_summary(measurements)))
 
     from .limits import summary as limits_summary
     directory = ROOT/'QE15-011'
