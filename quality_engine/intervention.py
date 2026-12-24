@@ -1,0 +1,92 @@
+"""Opt-in integer interventions on fixed rows. No labels are consumed here."""
+from dataclasses import dataclass
+from .contracts import digest, require
+from .discover import number
+from .relations import infer, violates
+
+OFFSETS = tuple(sign*i for i in range(1,10) for sign in (-1,1))
+
+
+def design(rows, count):
+    """One anchor per distinct, bounded integer field. The rest of the row stays fixed."""
+    require(type(count) is int and 0<=count<=16,'invalid intervention limit')
+    slices = []
+    for key in sorted(rows[0]):
+        if len(slices)==count:
+            break
+        for i,row in enumerate(rows):
+            if type(row[key]) is int and abs(row[key])<=10**15:
+                slices.append(dict(index=i,field=key))
+                break
+    return slices
+
+
+@dataclass(frozen=True)
+class Witness:
+    field: str
+    output: str
+    reference: list
+    rule: dict
+
+    def check(self, row, outcome):
+        return violates(self.rule,self.reference,
+                        dict(id='control',x=row[self.field],y=outcome.get(self.output)))
+
+
+def collect(rows, plan, known, run):
+    """Separate fit, validation and challenge. Reuse only an identical (row, input)
+    under one immutable campaign scope. No advisory flag feeds back into planning.
+    """
+    additions, panels, witnesses = [], [], {}
+    used = reused = 0
+    for k,slice_ in enumerate(plan):
+        i,axis = slice_['index'],slice_['field']
+        anchor = rows[i]
+        s,anchor_y = known[i,digest(anchor)]
+        require(s=='ok','unavailable anchor')
+        records = []
+        for offset in OFFSETS:
+            x = dict(anchor)
+            x[axis] += offset
+            key = i,digest(x)
+            if key in known:
+                reused += 1
+                status,value = known[key]
+            else:
+                status,value = run(i,x,'intervention')
+                known[key] = status,value
+                additions.append((i,x,status,value,axis,offset))
+                used += 1
+            records.append((offset,key,x,status,value))
+        fields = sorted(f for f,v in anchor_y.items() if number(v) is not None)
+        panel = dict(index=i,field=axis,outputs=[],omitted_outputs=max(0,len(fields)-8),
+                     unavailable=sum(s!='ok' for _,_,_,s,_ in records),
+                     observations=[dict(offset=o,input_id=key[1],status=s) for o,key,x,s,y in records])
+        for name in fields[:8]:
+            data = [dict(id=str(o),x=x[axis],y=y.get(name) if s=='ok' else None)
+                    for o,_,x,s,y in records]
+            fitted = infer(data[:6],data[6:12])
+            results = []
+            for rule in fitted['rules']:
+                if rule['status']!='SUPPORTED' or any(number(t['y']) is None for t in data[:12]):
+                    continue
+                witness = Witness(axis,name,data[:12],rule)
+                control = witness.check(anchor,anchor_y)
+                token = 'rule:'+digest([k,name,rule])[:20]
+                failures, checked = [],0
+                if control is False:
+                    for o,key,x,status,value in records[12:]:
+                        bad = witness.check(x,value) if status=='ok' else None
+                        checked += bad is not None
+                        if bad:
+                            failures.append(o)
+                            witnesses.setdefault(key,{})[token] = witness
+                results.append(dict(signal=token,kind=rule['kind'],parameter=rule['parameter'],
+                                    control=control,checked=checked,counterexamples=failures,
+                                    status='CANDIDATE' if failures else
+                                           'CONSISTENT' if checked==6 else 'HOLD'))
+            panel['outputs'].append(dict(name=name,fit=fitted,challenge=results))
+        panels.append(panel)
+    return (dict(status='OBSERVED' if panels else 'UNASSESSED',source='inferred',
+                 calls=used,reused=reused,panels=panels,flagged_inputs=len(witnesses)),
+            additions,witnesses)

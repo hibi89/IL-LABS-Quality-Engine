@@ -67,3 +67,5 @@ QE19 verify는 고정된 외부 사례와 원본 파일 SHA를 대조한다. 경
 campaign.audit와 CLI campaign가 동일 경로를 쓴다. plan과 로컬 SQLite 파일을 함께 보존한다. 불명확한 실행은 재시작 보류. 진입점은 docs/CAMPAIGN.md 참조.
 
 QE20-002 · 파일 교환은 docs/CAMPAIGN.md의 exchange와 examples.offline을 따른다. 외부 프로그램의 명령이나 출력 경로는 요청으로 받지 않는다. 신뢰한 환경에서 특정 job에 대한 관측 한 건만 제공한다. 과거 실행은 당시 엔진과 환경으로만 재개한다.
+
+QE13-002 / QE20-004 · examples/integer.json을 사용해 --stop-after 11 뒤 --resume. 새 입력을 시험할 때 numeric_axes만큼 정수 축이 있어야 한다. 조합과 수치 개입 모두 끝난 후에 명세로 채점한다. 근거가 없는 업무상 단정은 금지한다.

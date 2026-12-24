@@ -32,9 +32,12 @@ def render(report):
                      metric('미확인 후보',counts.get('CANDIDATE',0)),
                      metric('미탐색 조합',report.get('not_run','미산정'))])
     names = {'training':'기준 입력','search':'탐색','stability':'안정성 확인',
-             'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증'}
+             'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증',
+             'intervention':'수치 개입'}
     phases = ''.join(f'<li>{safe(names.get(k,k))} <b>{v}</b></li>' for k,v in costs['phases'].items())
-    cases = ''.join(f"<tr><td>{c['block']}</td><td>{c['mask']}</td><td>{safe(c['status'])}</td>"
+    def location(c):
+        return (c['block'],c['mask']) if c['block'] is not None else ('수치','—')
+    cases = ''.join(f"<tr><td>{location(c)[0]}</td><td>{location(c)[1]}</td><td>{safe(c['status'])}</td>"
                     f"<td>{safe(c['verdict'])}</td></tr>" for c in report.get('cases',[]))
     explanation = {'PAUSED':'호출 사이에서 멈췄습니다. 같은 계획과 실행 폴더로 재개할 수 있습니다.',
                    'HOLD':'원본 판정을 보류합니다. 사본의 수정 검증 결과는 아래에서 별도로 확인하세요.',
@@ -47,13 +50,30 @@ def render(report):
     scope = {'smallest_within_changes':'변경 항목 안에서 가장 작은 조합',
              'one_deletion':'한 항목씩 빼면 재현되지 않음'}.get(minimal.get('minimality'),'미확인')
     issues = [x for x in report.get('cases',[]) if x['verdict']!='PASS']
-    attention = ''.join(f"<li>블록 {x['block']} · 마스크 {x['mask']} <b>{safe(x['verdict'])}</b></li>"
+    attention = ''.join(f"<li>입력 {x['index']} · {location(x)[0]} / {location(x)[1]} <b>{safe(x['verdict'])}</b></li>"
                         for x in issues[:6])
     highlights = f'<ul>{attention}</ul>' if issues else ''
     reasons = {'baseline_unavailable':'기준 입력을 실행할 수 없습니다.',
                'unstable':'같은 입력에서 응답이 바뀌어 검증을 보류합니다.',
                'failed_control':'대조 입력도 실패해 변경 원인을 좁힐 수 없습니다.',
                'unlinked_candidate':'발견한 실패와 수정 검증 사례가 연결되지 않았습니다.'}
+    numeric = report.get('intervention')
+    detail = ''
+    if numeric:
+        findings = []
+        for panel in numeric['panels']:
+            for output in panel['outputs']:
+                for rule in output['challenge']:
+                    if rule['counterexamples']:
+                        offsets = ', '.join(f'{v:+d}' for v in rule['counterexamples'])
+                        findings.append(f"<li>{safe(panel['field'])} → {safe(output['name'])} "
+                                        f"· {safe(rule['kind'])} · 변화량 {offsets}</li>")
+        detail = (f'<section><h2>수치 규칙 재검사</h2><p>개입 {numeric["calls"]}회 · '
+                  f'기존 관측 재사용 {numeric.get("reused",0)}회 · '
+                  f'반례 입력 {numeric.get("flagged_inputs",0)}건</p>'
+                  f'<ul>{"".join(findings[:10])}</ul>'
+                  '<small>관측에서 추론한 규칙입니다. 정상적인 구간 변화도 반례가 될 수 있습니다. '
+                  '자세한 근거와 보류 사유는 report.json에 있습니다.</small></section>')
     note = reasons.get(report.get('reason'),explanation[state])
     return f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -85,9 +105,9 @@ summary{{cursor:pointer;font-weight:700;padding:10px 0}}code{{color:var(--soft);
 <p>재현 항목　{safe(changes)}<br>확인 범위　{scope}<br>
 사본 검증　{proof_status}</p>{highlights}
 <small>불일치 수는 관측 건수입니다. 같은 결함에서 여러 입력이 실패할 수 있습니다.</small></section>
-<section><h2>호출 내역</h2><ul>{phases}</ul>
+{detail}<section><h2>호출 내역</h2><ul>{phases}</ul>
 <p>어댑터 실행 {costs['callback_ns']/1e6:.2f} ms · 남은 호출 {costs['remaining']}회</p>
-<details open><summary>탐색 관측 {report.get('screened',0)}건</summary>
+<details open><summary>탐색 관측 {len(report.get('cases',[]))}건</summary>
 <table><thead><tr><th>블록</th><th>마스크</th><th>응답</th><th>판정</th></tr></thead><tbody>{cases}</tbody></table></details></section>
 <section><h2>근거와 범위</h2><p>계획 <code>{safe(report['plan_id'])}</code></p>
 <p>관측 <code>{safe(report['evidence_id'])}</code></p>

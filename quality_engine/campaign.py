@@ -13,6 +13,7 @@ from .contracts import canonical, digest, keys, label, require
 from .dependencies import analyze
 from .experience import select
 from .interactions import blocks, invoke, point
+from . import intervention
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
@@ -46,6 +47,7 @@ class Adapter:
     records: tuple = ()
     family: str = ''
     generation: int = 0
+    numeric_axes: int = 0
 
 
 def engine_id():
@@ -82,7 +84,10 @@ def plan(request, adapter):
                 and sha256(c.change).hexdigest()!=c.source_sha,'invalid candidate')
         reserve = 4*len(c.cases)
         repair = dict(source=c.source_sha,change=sha256(c.change).hexdigest(),suite=c.suite_id)
-    require(len(rows)+request['screen']+reserve+3<=request['budget']<=8192,
+    probes = intervention.design(rows,adapter.numeric_axes)
+    require(len(probes)==adapter.numeric_axes,'insufficient controlled integer inputs')
+    maximum = len(probes)*len(intervention.OFFSETS)
+    require(len(rows)+request['screen']+maximum+reserve+3<=request['budget']<=8192,
             'reserve training, screening, reproduction and verification')
     graph = analyze(adapter.sources,adapter.provenance) if adapter.sources else None
     history = None
@@ -94,7 +99,7 @@ def plan(request, adapter):
     spec = dict(request=request,engine=engine_id(),python=list(sys.version_info[:3]),
                 adapter=adapter.version,oracle=adapter.oracle_version,graph=graph,
                 design=[dict(index=b['index'],axes=list(b['changes'].items())) for b in designs],
-                budget=request['budget'],reserve=reserve,repair=repair,transfer=history,
+                budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records))
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
@@ -164,22 +169,38 @@ def _execute(adapter, spec, designs, log):
             phase = 'stability' if m==0 else 'search'
             log.phases[phase] -= 1
             log.phases['comparison'] += 1
+    screened = len(observations)
+    numeric = None
+    witnesses = {}
+    if spec['probes']:
+        if any(row[4]=='unstable' for row in observations):
+            numeric = dict(status='HOLD',reason='unstable',calls=0,panels=[])
+        else:
+            known = {(i,digest(rows[i])):pair for i,pair in enumerate(base)}
+            known.update({(i,digest(x)):(s,y) for i,j,m,x,s,y,flags in observations})
+            numeric,extra,witnesses = intervention.collect(rows,spec['probes'],known,run)
+            for i,x,s,y,axis,offset in extra:
+                signals = (sorted(set(model.inspect(y)['alerts'])-prior[i]) if s=='ok'
+                           else [] if s=='rejected' else [s])
+                observations.append((i,None,None,x,s,y,signals))
     # The evaluator is deliberately downstream of the last planner decision.
     cases = []
     target = None
     for i,j,m,x,s,y,flags in observations:
+        linked = witnesses.get((i,digest(x)),{})
+        flags = list(flags)+list(linked)
         verdict = _judge(adapter,i,x,s,y)
         if flags and verdict=='UNASSESSED':
             verdict = 'CANDIDATE'
         cases.append(dict(index=i,block=j,mask=m,status=s,verdict=verdict,signals=flags,
                           input_id=digest(x),observation_id=digest([s,y])))
-        if verdict in ('FAIL','CANDIDATE') and (target is None or
-                (target[0]!='FAIL' and verdict=='FAIL')):
-            target = verdict,i,x,s,flags
+        priority = 3 if verdict=='FAIL' else (2 if linked else 1)
+        if verdict in ('FAIL','CANDIDATE') and (target is None or priority>target[0]):
+            target = priority,verdict,i,x,s,flags,linked
     minimum = proof = None
     reason = 'budget'
     if target is not None and not any(x[4]=='unstable' for x in observations):
-        expected,i,x,status,flags = target
+        _,expected,i,x,status,flags,linked = target
         def check(row):
             s,y = run(i,row,'reproduction')
             if s=='rejected':
@@ -191,10 +212,14 @@ def _execute(adapter, spec, designs, log):
                 return True if s==status else False if s=='ok' else None
             if s!='ok':
                 return None
+            if linked:
+                values = [w.check(row,y) for w in linked.values()]
+                return None if None in values else all(values)
             return set(flags).issubset(set(model.inspect(y)['alerts'])-prior[i])
         minimum = reduce_case(check,rows[i],x,budget=spec['budget']-log.index-spec['reserve'],
                               scope=dict(revision=req['revision'],state=req['state'],clock=req['clock'],
                                          oracle=spec['oracle']),graph=spec['graph'])
+        minimum['signals'] = list(linked) if linked and expected=='CANDIDATE' else []
         reason = minimum['reason']
         c = adapter.candidate
         if c and reason=='reproduced' and expected=='FAIL':
@@ -226,10 +251,10 @@ def _execute(adapter, spec, designs, log):
     baseline = [_judge(adapter,i,rows[i],s,y) for i,(s,y) in enumerate(base)]
     counts = dict(Counter(row['verdict'] for row in cases))
     status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
-    return dict(status=status,reason=reason,cases=cases,counts=counts,screened=len(cases),
+    return dict(status=status,reason=reason,cases=cases,counts=counts,screened=screened,intervention=numeric,
                 baseline=baseline,minimum=minimum,repair=proof,allocation=result['allocation'],
                 decision=result.get('decision'),per_block=result['per_block'],
-                not_run=len(designs)*(1<<req['dimension'])-len(cases))
+                not_run=len(designs)*(1<<req['dimension'])-screened)
 
 
 def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_tip=None):

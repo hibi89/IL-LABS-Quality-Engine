@@ -34,3 +34,23 @@ class Relations(TestCase):
         self.assertEqual(failure['errors'],[(0,'ZeroDivisionError')])
         with self.assertRaises(ValueError):
             probe(lambda x:self.fail(),[1,2,3],split=1,budget=2)
+
+    def test_repeated_and_missing_values_are_not_support(self):
+        def rows(a,tag):
+            return [dict(id=f'{tag}-{i}',x=x,y=None if x is None else 2*x) for i,x in enumerate(a)]
+        train = rows([1,2,3,4],'a')
+        for domain in ([5]*10,[1,2,3,4],[5,6,7,None]):
+            result = infer(train,rows(domain,'b'))
+            ratio, = (r for r in result['rules'] if r['kind']=='ratio')
+            self.assertEqual(ratio['status'],'HOLD')
+
+    def test_unseen_challenge(self):
+        from quality_engine.relations import violates
+        rows = [dict(id=str(x),x=x,y=2*x) for x in range(1,10)]
+        result = infer(rows[:4],rows[4:])
+        ratio, = (r for r in result['rules'] if r['kind']=='ratio')
+        self.assertTrue(violates(ratio,rows,dict(id='x',x=10,y=21)))
+        self.assertFalse(violates(ratio,rows,dict(id='x',x=10,y=20)))
+        self.assertIsNone(violates(ratio,rows,dict(id='x',x=10)))
+        with self.assertRaises(ValueError):
+            violates(ratio,rows,rows[-1])

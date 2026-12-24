@@ -67,3 +67,19 @@ while ($LASTEXITCODE -eq 3) {
 이 예제에서는 두 스위치가 모두 켜진 경우 예외를 반환합니다. 최종 결과는 HOLD이며 예외 재현이 확인돼도 업무상 확정 결함으로 자동 분류하지 않습니다. 재개할 때 응답이 이미 있다면 그 파일로 --answer를 실행합니다. 같은 요청의 답을 다시 만들 필요가 없습니다.
 
 실제 연결에서는 examples.offline 대신 직접 검토한 프로그램에서 job.payload.request의 index와 input만 사용합니다. 응답은 exchange.reply(job, outcome)으로 만듭니다. 정상은 {"status":"ok","value":{"result":1}}, 명시적 거절은 {"status":"rejected"}, 실행 예외와 시간 초과는 status에 error 또는 timeout을 지정합니다. 관측을 얻지 못했다면 응답을 만들지 않고 중지합니다. 다음 요청에는 이전 관측 지문이 포함돼 과거 답변을 다른 단계에 넣을 수 없습니다. 한 번에 한 건씩 주고받으며 재개마다 앞부분을 다시 계산하므로 대량 시험은 Python API를 권장합니다. 파일 교환 경로는 업무 오라클·사본 검증을 호출하지 않습니다. 검증에 필요한 추가 정보는 외부 판정기에 보관하세요.
+
+## 숫자가 틀려도 예외가 없는 경우
+
+    python -m quality_engine campaign --request examples/integer.json --out runs/integer --stop-after 11
+    python -m quality_engine campaign --out runs/integer --resume
+
+신뢰한 로컬 예시 integer-study는 수량 18에서만 반환값이 1 크다. 기준 10에서 수량만 바꿔 1~3의 양·음 변화로 규칙을 찾고, 4~6 변화로 검증하고, 7~9 변화로 반례를 찾는다. 원래 조합 관측과 동일한 값은 같은 실행 범위에서 재사용한다. 18에서 비율 2가 깨진다는 가설을 재현해도 명세가 없으므로 CANDIDATE다. 별도 명세를 준 integer-checked는 정확히 두 배라는 조건의 FAIL을 보고한다. 서로 다른 계획으로 새로 실행한다. 숫자형 대상 이외에 상태·시계가 고정되지 않는 콜백에 적용하지 않는다.
+
+    from quality_engine.local_demo import registered
+    from quality_engine.campaign import audit
+    from quality_engine.campaign_report import export
+    spec, adapter = registered('integer-checked', budget=30)
+    report = audit(spec, adapter, 'runs/checked')
+    export('runs/checked', report)
+
+직접 작성한 Adapter에 numeric_axes=1을 지정하면 정렬된 열 순서로 제한 내의 정수 필드별 첫 기준 행을 사용한다. 1~16개 축, 절댓값 10의 15제곱 이하, 축당 최대 18회와 재현 3회 이상을 남긴다. 출력은 기준 관측의 수치 필드 최대 8개를 사용하며 초과 수를 표시한다. 미지원인 경우 적합한 축이 부족하면 실행 전 거부한다. 기본 0은 비활성이다. 개입에서 새로 지불한 관측은 cases.csv의 block과 mask가 비어 있다. not_run은 원래 이진 탐색 설계의 미실행 조합 수다. 각 단계와 반례 및 확인하지 못한 규칙은 report.json의 intervention에서 본다. 같은 모양의 정상적 요금 변화도 경고를 만들 수 있으므로 후보를 확정 결함으로 합산하지 않는다.

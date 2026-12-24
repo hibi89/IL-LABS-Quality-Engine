@@ -36,3 +36,20 @@ def fixture():
               dict(function='quota.quote',reads=[],writes=['output:allowed']))
     return Adapter('local-quota','v1','inclusive-v1',lambda i,row:quota_fixture.quote(row),
                    judge,{'quota':source},events,candidate,family='quota')
+
+def registered(name,seed=812,policy='legacy7',budget=64):
+    """Fixed local fixture registry. Requests are data only."""
+    if name=='local-quota':
+        return request(seed,policy,budget),fixture()
+    require(name in ('integer-study','integer-checked'),'unknown local example')
+    spec = request(seed,policy,budget) | dict(adapter=name,run_id='numeric-demo',dimension=2,
+            count=1,rows=[dict(units=10,extra=False)],screen=4)
+    def run(i,row):
+        n = row['units']
+        return dict(total=2*n+int(n==18))
+    def judge(i,row,output):
+        return output['total']==row['units']*2
+    checked = name=='integer-checked'
+    adapter = Adapter(name,'v1','double-v1' if checked else 'unspecified',run,
+                      oracle=judge if checked else None,family='counter',numeric_axes=1)
+    return spec,adapter

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "integer-study",
+    "seed": 812,
+    "budget": 30,
+    "policy": "legacy7"
+  },
+  "checksum": "9ab9a6bbc6dd8bb7627eb2fcc72b58499a655be727b083bc7bbeccd9cf172a34"
+}

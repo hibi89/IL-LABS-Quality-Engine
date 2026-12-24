@@ -10,7 +10,7 @@ def _points(rows):
     require(type(rows) is list and len(rows) <= 256,'expected at most 256 samples')
     result = []
     for row in rows:
-        require(type(row) is dict and 'id' in row and type(row['id']) is str,'missing sample id')
+        require(type(row) is dict and 'id' in row and type(row['id']) is str and row['id'],'missing sample id')
         def get(k):
             x = number(row.get(k))
             return Fraction(x) if x is not None else None
@@ -82,11 +82,19 @@ def infer(training, validation, minimum=3):
             checks = list(_tests(b,kind,value))
             failures = [ids for ids,ok in checks if not ok]
             distinct = {i for ids,_ in checks for i in ids}
-            status = ('REFUTED' if failures else 'HOLD' if len(checks)<minimum
-                      or len(distinct)<minimum else 'SUPPORTED')
+            training_x = {x for _,x,y,_,_ in a if x is not None and y is not None}
+            heldout_x = {x for i,x,_,_,_ in b if i in distinct}
+            new_x = heldout_x-training_x
+            absent = sum(x is None or y is None or (kind=='roundtrip' and z is None)
+                         for _,x,y,z,_ in b)
+            insufficient = (len(checks)<minimum or len(distinct)<minimum or
+                            len(heldout_x)<minimum or (kind!='invariant' and len(new_x)<minimum))
+            status = ('REFUTED' if failures else 'HOLD' if insufficient or absent
+                      else 'SUPPORTED')
             reports.append(dict(kind=kind,parameter=str(value) if value is not None else None,
                                 condition=group,training=len(evidence),checked=len(checks),
                                 validation_rows=len(distinct),missing=len(b)-len(distinct),
+                                new_inputs=len(new_x),unavailable=absent,
                                 counterexamples=failures[:8],contradictions=len(failures),
                                 status=status,uncertainty='finite controlled sample'))
     return dict(source='inferred',scope='one numeric slice',rules=reports,
@@ -112,3 +120,19 @@ def probe(run, xs, *, reverse=None, budget=128, split):
             errors.append((i,type(exc).__name__))
         rows.append(row)
     return dict(calls=calls,errors=errors,**infer(rows[:split],rows[split:]))
+
+def violates(rule, reference, point):
+    """Compare a new point against a supported rule, returning True, False or None.
+    Only checks involving this point count. Unmatched pairs carry no evidence.
+    """
+    require(rule.get('status')=='SUPPORTED','rule has not been validated')
+    if rule['condition'] is not None:
+        if rule['condition']!=point.get('group'):
+            return None
+        reference = [r for r in reference if r.get('group')==rule['condition']]
+    data = _points(reference+[point])
+    require(len({p[0] for p in data})==len(data),'repeated reference identifier')
+    param = rule['parameter']
+    value = Fraction(param) if param is not None else None
+    checks = [ok for ids,ok in _tests(data,rule['kind'],value) if point['id'] in ids]
+    return not all(checks) if checks else None

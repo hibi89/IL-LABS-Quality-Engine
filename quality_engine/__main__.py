@@ -138,19 +138,25 @@ def run(args):
 def campaign_cli(args,target):
     from .campaign import audit
     from .campaign_report import export
-    from .local_demo import fixture, request
-    from .sovia import options
+    from .local_demo import registered
+    from .sovia import options, unpack
     if args.resume:
         require(args.out is not None and args.request is None,'resume requires only the original output folder')
         original = read(target/'plan.json')
         config = original.get('request',{}) if isinstance(original,dict) else {}
         require(type(config) is dict and all(k in config for k in ('seed','policy','budget')),
                 'invalid campaign plan')
-        spec = request(config['seed'],config['policy'],config['budget'])
+        spec,adapter = registered(config.get('adapter'),config['seed'],config['policy'],config['budget'])
         require(spec==config,'only the registered local fixture can resume via CLI')
     else:
-        spec = request(**options(read(args.request))) if args.request else request()
-    result = audit(spec,fixture(),target,resume=args.resume,stop_after=args.stop_after)
+        if args.request:
+            message = read(args.request)
+            settings = options(message)
+            name = unpack(message,'SOVIA.QA.REQUEST')['adapter']
+            spec,adapter = registered(name,**settings)
+        else:
+            spec,adapter = registered('local-quota')
+    result = audit(spec,adapter,target,resume=args.resume,stop_after=args.stop_after)
     output = export(target,result)
     print(f"{result['status']} | {result['costs']['calls']} calls | {output}")
     if result['status']=='PAUSED':
