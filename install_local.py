@@ -15,7 +15,7 @@ def install(target):
     manifest = {}
     for folder in ('quality_engine','examples'):
         for path in sorted((root/folder).iterdir()):
-            if path.suffix!='.py' and path.name not in ('pilot.json','receipts.json','sovia.json','integer.json','exchange.json','timeline.json','fixed.json','rules.json','review.json','pair.json','declared.json','reuse.json'):
+            if path.suffix!='.py' and path.name not in ('pilot.json','receipts.json','sovia.json','integer.json','exchange.json','timeline.json','fixed.json','rules.json','review.json','pair.json','declared.json','reuse.json','external.json'):
                 continue
             if path.is_symlink() or not path.is_file():
                 raise ValueError('invalid source file')

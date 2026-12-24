@@ -58,7 +58,7 @@ def _check(root,plan,log):
     paused = log.paused is not None
     name = 'pause-'+str(costs['calls']) if paused else 'final'
     directory = root/name
-    if paused and plan['request']['adapter']=='file-v1' and not directory.exists():
+    if paused and plan['request']['adapter'] in ('file-v1','file-v2') and not directory.exists():
         report = _pending(root,plan,log)
         name = 'jobs'
     else:

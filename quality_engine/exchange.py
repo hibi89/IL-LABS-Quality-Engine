@@ -3,9 +3,10 @@ from pathlib import Path
 
 from .campaign import Adapter, audit
 from .campaign_report import export
-from .contracts import canonical, keys, pretty, require
+from .contracts import canonical, decode_json, keys, pretty, require
+from .equivalence import Equivalence
 from .explore import Rejected
-from .sovia import envelope, unpack
+from .sovia import envelope, result_message, unpack
 
 
 class ExternalFailure(Exception):
@@ -38,10 +39,27 @@ def _validate(outcome):
     require(len(canonical(outcome))<=500_000,'response too large')
 
 
+def _settings(spec):
+    require(type(spec) is dict and spec.get('adapter') in ('file-v1','file-v2'),'invalid file adapter')
+    if spec['adapter']=='file-v1':
+        return spec,{}
+    spec = spec.copy()
+    data = spec.pop('analysis',None)
+    keys(data,('numeric_axes','cross_check','pairs','reuse_controls'))
+    settings = data.copy()
+    paired = settings['pairs']
+    if paired is not None:
+        keys(paired,('declared','infer','reserve'))
+        require(type(paired['declared']) is list,'expected an equivalent field list')
+        settings['pairs'] = Equivalence(tuple(paired['declared']),paired['infer'],paired['reserve'])
+    require(paired is not None or not settings['reuse_controls'],'reuse needs paired checks')
+    return spec,settings
+
+
 def advance(spec, folder, answer=None):
     """Issue one job at a time. Refuse stale, future, mismatched and duplicate replies."""
     root = Path(folder)
-    require(type(spec) is dict and spec.get('adapter')=='file-v1','expected file-v1')
+    spec,settings = _settings(spec)
     require(spec.get('policy') in ('legacy7','window11','projection15','diverse15','hull15','serial15','group15','round15','cyclic15','neighbor15'),
             'unsupported offline policy')
     require(not root.is_symlink(),'invalid exchange root')
@@ -58,7 +76,7 @@ def advance(spec, folder, answer=None):
         if outcome['status']=='error':
             raise ExternalFailure()
         return outcome['value']
-    adapter = Adapter('file-v1','v1','unassessed',observe)
+    adapter = Adapter(spec['adapter'],'v2' if settings else 'v1','unassessed',observe,**settings)
     result = audit(spec,adapter,root,resume=root.exists(),stop_after=0)
     if answer is not None:
         require(result['status']=='PAUSED','exchange already completed')
@@ -86,3 +104,18 @@ def advance(spec, folder, answer=None):
     else:
         export(root,result)
     return result
+
+def stream(spec, folder, incoming, outgoing):
+    """Send one durable job, await one response. Never start the other process."""
+    result = advance(spec,folder)
+    while result['status']=='PAUSED':
+        outgoing.write(canonical(result['job'])+b'\n')
+        outgoing.flush()
+        line = incoming.readline(1_000_001)
+        if line==b'':
+            return 3
+        require(len(line)<=1_000_000 and line.endswith(b'\n'),'incomplete or oversized response')
+        result = advance(spec,folder,decode_json(line))
+    outgoing.write(canonical(result_message(result))+b'\n')
+    outgoing.flush()
+    return 1 if result['status']=='HOLD' else 0

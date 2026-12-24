@@ -209,7 +209,9 @@ def main(argv=None):
             cmd.add_argument('--training',type=int,required=True)
         if name == "exchange":
             cmd.add_argument("spec",type=Path)
-            cmd.add_argument("--answer",type=Path)
+            mode = cmd.add_mutually_exclusive_group()
+            mode.add_argument("--answer",type=Path)
+            mode.add_argument('--stream',action='store_true',help='exchange UTF-8 JSON lines on standard I/O')
         if name == "campaign":
             cmd.add_argument("--resume",action="store_true")
             cmd.add_argument("--request",type=Path,help="SOVIA v1 local request")
@@ -250,6 +252,9 @@ def main(argv=None):
         if args.command == "exchange":
             from .exchange import advance
             require(args.out is not None,'exchange requires an explicit run folder')
+            if args.stream:
+                from .exchange import stream
+                return stream(read(args.spec),target,sys.stdin.buffer,sys.stdout.buffer)
             result = advance(read(args.spec),target,read(args.answer) if args.answer else None)
             if result['status']=='PAUSED':
                 print(f"PAUSED | {target / 'jobs' / (str(result['next_job']['index'])+'.json')}")

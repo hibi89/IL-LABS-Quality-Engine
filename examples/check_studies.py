@@ -118,3 +118,8 @@ if __name__=='__main__':
     print('QE16-006',len(measurements),match(directory/'summary.csv',costs(measurements)))
     from .module_changes import rows
     print('QE12-003',match(ROOT/'QE12-003'/'reference.csv',rows()),24)
+
+    from .channel_cost import summary as channel_summary
+    directory = ROOT/'QE20-008'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE20-008',len(measurements),match(directory/'summary.csv',channel_summary(measurements)))

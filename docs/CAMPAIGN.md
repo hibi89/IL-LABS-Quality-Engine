@@ -198,3 +198,23 @@ training과 controls는 id, score, label의 목록이다. label은 결함 여부
     python -m quality_engine verify-run runs/reuse
 
 결정적인 함수의 동일한 초기 상태를 보장할 수 있을 때만 Python의 Adapter에서 `reuse_controls=True`로 설정합니다. 기본은 False입니다. 이 예제는 pair.json과 같은 입력을 시험하고 이미 확인한 두 부분집합의 양쪽 관측 4건을 사용해 총 71회를 호출합니다. 처음 발견한 실패와 재현의 양 끝, 기준 대조는 다시 측정합니다. 단일 명세 축소는 같은 행에서 일치한 PASS만, 두 입력 대조는 같은 블록에서 두 출력이 정확히 같았던 정상 쌍만 사용할 수 있습니다. 부분집합의 reused 기록은 원래 cases에 연결됩니다. 거절, 차이, 다른 행의 같은 입력, 다른 실행의 관측, 시각·상태 변화, 사본 검사에는 사용할 수 없습니다. 표시한 재사용 건수가 곧 절감량을 뜻하지는 않습니다. 예산이 작을 때는 같은 호출 수로 더 많은 대조를 확인할 수도 있습니다.
+
+## 외부 프로그램과 한 건씩 주고받기
+
+파일을 직접 교환하거나 표준 입출력으로 같은 작업을 처리할 수 있습니다. 다음 예제는 합계가 순서에 따라 바뀌는 합성 함수를 시험합니다.
+
+    python -B -m examples.external runs/external
+    python -B -m quality_engine verify-run runs/external
+
+세 입력의 8가지 조합을 비교합니다. 두 항목이 모두 있을 때만 순서를 뒤집으면 합계가 달라집니다. 총 15회, 관계 위반 FAIL, 원본 상태 HOLD입니다. 예제 프로그램은 예상한 결과를 확인하면 0으로 끝납니다. 시험 결과와 예제 프로그램의 성공 여부를 구분하세요.
+
+직접 연결할 때는 호출자가 검토한 로컬 엔진을 다음과 같이 시작하고 표준 출력에서 작업 한 줄을 읽습니다.
+
+    python -B -m quality_engine exchange examples/external.json --out runs/bridge --stream
+
+1. 출력이 `QE.JOB`이면 체크섬, 계획, 순서와 요청을 확인합니다. 입력을 별도 시험 환경에서 처리하고 `quality_engine.exchange.reply(job, outcome)`으로 응답을 만듭니다.
+2. 표준 입력에 UTF-8 JSON 한 줄과 LF를 써서 즉시 전송합니다. 앞선 답을 확인하기 전에 다음 작업을 만들지 않습니다. [작동 예제](../examples/external.py)의 로컬 응답 함수를 참조하세요.
+3. `SOVIA.QA.RESULT`이면 완료입니다. 상태와 호출 비용은 final 폴더에서 확인하세요. CLI는 HOLD에서 1, 잘못된 입력은 2, 답을 받기 전에 EOF를 만나면 3으로 종료합니다. 표준 오류는 별도로 읽습니다.
+4. 정상 중단 시 같은 명세와 실행 폴더로 재개하면 현재 요청을 다시 받습니다. 해당 요청의 응답을 이미 보관했다면 그 응답을 사용하세요. `--stream`을 빼고 `--answer 답변.json`으로 파일 교환을 이어갈 수도 있습니다. 외부 호출이 이미 실행됐는지 불확실하면 먼저 대상 측 기록과 상태를 대조하세요. 엔진은 다른 프로세스의 부작용이나 실제 소요 시간을 확인할 수 없습니다.
+
+[예제 명세](../examples/external.json)는 file-v2를 선택해 reverse 필드의 동등성, 대조군 재사용과 재현 예산을 선언합니다. 결과가 시각이나 이전 호출에 따라 달라지면 재사용을 끄세요. 정수 입력 탐색에는 numeric_axes를 1로, cross_check를 true로 둘 수 있습니다. 쌍 비교가 필요 없으면 pairs를 null로 두고 reuse_controls를 false로 설정합니다. 모든 설정은 실행 전 고정합니다. 외부 명세 판정과 수정 사본 실행이 필요하면 신뢰된 Python Adapter를 사용하세요.

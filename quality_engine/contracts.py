@@ -50,7 +50,11 @@ def _reject(token):
 def read(path):
     with Path(path).open("rb") as stream:
         raw = stream.read(16_000_001)
-    require(len(raw) <= 16_000_000, "input exceeds 16 MB")
+    return decode_json(raw)
+
+
+def decode_json(raw):
+    require(type(raw) is bytes and len(raw) <= 16_000_000, "expected up to 16 MB of JSON bytes")
     result = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=obj_pairs, parse_constant=_reject)
     canonical(result)  # also rejects overflow (e.g. 1e500) and unpaired surrogates
     return result

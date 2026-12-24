@@ -1,0 +1,11 @@
+{
+  "schema": 1, "run_id": "external", "adapter": "file-v2",
+  "revision": "sample-v2", "policy": "legacy7",
+  "seed": 812, "dimension": 3, "count": 1,
+  "rows": [{"left": false, "right": false, "reverse": false}],
+  "clock": 0, "state": "empty", "budget": 18, "screen": 8,
+  "analysis": {
+    "numeric_axes": 0, "cross_check": false, "reuse_controls": true,
+    "pairs": {"declared": ["reverse"], "infer": false, "reserve": 6}
+  }
+}
