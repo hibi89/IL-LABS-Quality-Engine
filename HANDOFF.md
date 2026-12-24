@@ -1,5 +1,10 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
+## 재개 2차 · QE15-013과 QE17-009
+
+현행 엔진 [7475452](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/7475452cdb8dea3c04cd56eaf423f2e85dc2af99). 전체 341개 통과. [두 번째 실패 탐색](docs/CENSUS.md)과 [이력 선택](docs/DRIFT.md)까지 23개 실험을 재검산했다. 다음은 입력 거절 처리의 QE15-014 사전 기준과 시점 충돌 때 과도한 보류다. 이전 검증 내역은 아래에 보존한다.
+
+
 ## 재개 2차 · 전수 블록과 겹치는 수정
 
 현재 실행 코드 [10e4bb0](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/10e4bb0da52865dc7ac7250ee7ddfa252e3b99bd). 319개 자체 검사, SQLite 16건, 실험 21개 재계산. [QE15-012](docs/CENSUS.md)와 [QE14-005](docs/OVERLAP.md)의 대조와 손실을 확인한 후 [QE15-013](EXPERIMENT_REGISTRY.md)의 독립 시드로 단일 여부를 구별하는 방식을 구현한다. 수치가 있는 이전 회차의 기록을 보존한다.

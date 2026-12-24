@@ -193,3 +193,16 @@ if __name__=='__main__':
     measurements = list(table(directory/'pairs.csv'))
     print('QE14-005',len(measurements),match(directory/'summary.csv',
                                            overlap_summary(measurements,read(directory/'traces.json'))))
+
+    from .confirmation_study import summary as confirmation_summary
+    from .paired_costs import costs
+    directory = ROOT/'QE15-013'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE15-013',len(measurements),match(directory/'summary.csv',confirmation_summary(measurements)),
+          match(directory/'cost.csv',costs(measurements)))
+    del measurements
+
+    from .period_study import summary as period_summary
+    directory = ROOT/'QE17-009'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE17-009',len(measurements),match(directory/'summary.csv',period_summary(measurements)))

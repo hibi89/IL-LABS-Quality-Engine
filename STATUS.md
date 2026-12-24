@@ -1,5 +1,10 @@
 # 검증 상태 · 2026-12-25 KST
 
+## 2차 · 희소 복수 오류 및 과거 상황의 재등장
+
+현행 엔진 [7475452](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/7475452cdb8dea3c04cd56eaf423f2e85dc2af99). 전체 회귀 341개와 SQLite 16건, 합성 실험 23개 재계산. [confirm15](docs/CENSUS.md)의 480회 희소 세 쌍 평균은 7 대비 +27.486%p다. [과거 상황 재등장](docs/DRIFT.md)은 전체 양성 검출 2.78→37.56%지만 검산 이후 반전에서는 오탐률 56.37%다. 두 기능은 선택형이다. 독립 기술·디자인 검수와 상용화 판단은 유지한다.
+
+
 ## 2차 · 동시 기록 검산 추가
 
 [현행 10e4bb0](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/10e4bb0da52865dc7ac7250ee7ddfa252e3b99bd)에서 전체 319개, SQLite 16건, 21개 실험 재검산을 확인했다. [동시 쓰기](docs/OVERLAP.md) 600회 중 정상 오탐 0, 세 변형 모두 검출했다. [희소 탐색](docs/CENSUS.md)은 480회에서 세 복수 조건 평균이 nearD보다 12.83%p 높았다. 660회에서 무작위 두 점은 combined보다 23.08%p 낮았다. QE15-013은 별도 가설로 등록했다. 기본 정책 7과 독립 검수·출시 판단은 유지한다.
