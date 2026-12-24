@@ -41,6 +41,8 @@ def policy(key, observe, designs, d, calls, seed, products):
     if key in ('group4','group8','group-auto'):
         return sample(*args,diversity=True,hull=True,
                       batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])
+    if key in ('near0','near1','near3'):
+        return sample(*args,diversity=True,hull=True,sweep=8,neighbors=int(key[-1]))
     if key in ('15-cyclic','15-switch','15-switch0','15-switch12','15-switch-cyclic'):
         method = 'cyclic' if key.endswith('cyclic') else 'projection'
         passes = {'15-cyclic':None,'15-switch0':0,'15-switch12':12}.get(key,1)
@@ -67,12 +69,14 @@ def labels(rep, n, d, mode, base):
     """Unreachable strata stay in the denominator, with feasibility reported."""
     rng = Random(807001+rep)
     faults = []
-    if mode=='sparse':
-        if n<5 or d<3:
-            raise ValueError('need five blocks and three axes')
+    if mode in ('sparse','sparse4','sparse5','sparseExact'):
+        width = {'sparse':3,'sparse4':4,'sparse5':5,'sparseExact':d}[mode]
+        if n<5 or d<width:
+            raise ValueError('not enough blocks or axes')
         for j in rng.sample(range(n),n//5):
-            mask = sum(1<<k for k in rng.sample(range(d),3))
-            faults.append((j,0,mask,rng.randrange(1<<d)&mask,1))
+            mask = sum(1<<k for k in rng.sample(range(d),width))
+            kind = {'sparse':1,'sparse4':2,'sparse5':4,'sparseExact':3}[mode]
+            faults.append((j,0,mask,rng.randrange(1<<d)&mask,kind))
         return faults
     for j in range(n):
         for ordinal in range(2 if mode in ('double','same') else 1):
@@ -93,7 +97,7 @@ def labels(rep, n, d, mode, base):
     return faults
 
 
-def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False):
+def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CAPS, *, locality=False, neighborhood=False):
     n = len(designs)
     d = len(designs[0]['changes'])
     seed = 812+20*rep
@@ -129,6 +133,9 @@ def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CA
                 count = (len(faults)*percent+99)//100
                 return times[count-1] if len(times)>=count else None
             extra = {}
+            if neighborhood:
+                extra.update(probes=decision.get('probes',0),reused=decision.get('reused',0),
+                             switched_at=decision.get('switched_at'),mixed5=strata[4])
             if locality:
                 trace = result['trace']
                 extra['switches'] = sum(t[0]!=u[0] for t,u in zip(trace,trace[1:]))
