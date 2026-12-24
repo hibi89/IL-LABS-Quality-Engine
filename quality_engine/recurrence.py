@@ -1,6 +1,7 @@
 """Choose an already calibrated period using earlier, separately checked inputs."""
 from dataclasses import dataclass
 from functools import lru_cache
+from fractions import Fraction
 from math import exp, log, log1p, sqrt
 
 from .calibration import _check, _bucket, fit, shift
@@ -51,6 +52,7 @@ class Selection:
                     probe_at=self.probe_at,max_probe_age=self.max_probe_age,
                     minimum_probe=self.minimum_probe,rule=self.rule,common=self.common,
                     labeled=self.labeled,losses=list(self.losses),distances=list(self.distances),
+                    loss_order='exact-bin-brier-v1',
                     probe_negatives=self.negatives,probe_flags=self.flags,
                     critical=self.critical,reason=self.reason)
 
@@ -135,6 +137,19 @@ def _test(period, probe, count):
     return tuple(changed),compared,n,sum(negative),_critical(n,count)
 
 
+def _brier(counts,observed):
+    """Exact mean over eligible bins. Only the reported losses are rounded to float."""
+    total = sum(m for m,_ in observed)
+    if not total:
+        return None
+    loss = Fraction()
+    for (n,a),(m,b) in zip(counts,observed,strict=True):
+        if m:
+            # p=(a+1)/(n+2), so the numerator of (1-p) is n+1-a.
+            loss += Fraction((m-b)*(a+1)**2+b*(n+1-a)**2,(n+2)**2)
+    return loss/total
+
+
 def choose(periods, probe, *, as_of, max_age, max_probe_age=1, minimum_probe=30, rule='checked'):
     """Select before receiving any evaluation items. Insufficient support causes a hold."""
     require(type(probe) is Panel and type(probe.at) is int and type(as_of) is int
@@ -154,13 +169,14 @@ def choose(periods, probe, *, as_of, max_age, max_probe_age=1, minimum_probe=30,
                                               for i in choices)]
     distances = tuple(shift(p.model,scores) for p in periods)
 
-    def loss(i):
-        if i not in choices or not common:
-            return None
-        estimates = [(k+1)/(n+2) for n,k in periods[i].model['counts']]
-        return sum((estimates[b]-y)**2 for b,y in common)/len(common)
-    losses = tuple(map(loss,range(len(periods))))
-    ranking = distances if rule=='score' else losses
+    observed = [[0,0] for _ in bins['counts']]
+    for b,y in common:
+        observed[b][0] += 1
+        observed[b][1] += int(y)
+    exact = tuple(_brier(p.model['counts'],observed) if i in choices else None
+                  for i,p in enumerate(periods))
+    losses = tuple(float(value) if value is not None else None for value in exact)
+    ranking = distances if rule=='score' else exact
     best = min(choices,key=lambda i:(ranking[i] if ranking[i] is not None else 2.,-i))
     chosen = periods[best]
     changed,compared,n,flags,critical = _test(chosen,probe,len(periods))
