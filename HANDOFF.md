@@ -1,6 +1,6 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-대상은 `hibi89/IL-LABS-Quality-Engine`의 `feature/autonomous-quality-engine`이다. 10~20단계 구현과 후속 회귀를 완료한 **자체 검증 후보**다. 마지막 실행 코드 [75a685a63e9c1e6fe61974e98a9951e5ee410941](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/75a685a63e9c1e6fe61974e98a9951e5ee410941). 이 문서를 추가한 후속 커밋은 문서만 변경한다. 문서와 이전 누적 기록이 다르면 원격 HEAD의 코드와 원장을 확인한다.
+대상은 `hibi89/IL-LABS-Quality-Engine`의 `feature/autonomous-quality-engine`이다. 10~20단계 구현과 후속 회귀를 완료한 **자체 검증 후보**다. 마지막 실행 코드 [65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678). 검산기와 자료의 새 실험 번호는 [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에 반영했다. 엔진 파일과 260개 회귀검사는 그대로다. 이 문서를 포함하는 후속 커밋은 문서만 변경한다. 문서와 이전 누적 기록이 다르면 원격 HEAD의 코드와 원장을 확인한다.
 
 ## 1. 현재 판본 확인
 
@@ -24,16 +24,27 @@
     python -B -m quality_engine campaign --out runs/restart --resume
     python -B -m quality_engine verify-run runs/restart
 
-첫 실행의 PAUSED(3), 완료된 원본의 HOLD(1), 현재 장부 검산의 VERIFIED(0)는 의도한 결과다. 사본만 VERIFIED_CANDIDATE가 된다. 완료 후 동일 재개를 해도 55회다. 새 판본에 과거 장부를 넣지 않는다. 실행 당시와 동일한 Python 세부 버전 및 엔진 소스 바이트, 명세·시드·판정기·대상 버전을 유지한다. 검산은 현재 결과와 일관성을 대조하며 업무 정확도나 이전 모든 중단 파일을 승인하지 않는다. 기존 증거는 덮어쓰지 않는다.
+첫 실행의 PAUSED(3), 완료된 원본의 HOLD(1), 현재 장부 검산의 VERIFIED(0)는 의도한 결과다. 사본만 VERIFIED_CANDIDATE가 된다. 완료 후 동일 재개를 해도 55회다. 새 판본에 과거 장부를 넣지 않는다. Windows CRLF 사본 engine_id는 `728e5dea2bb71f93e733a4966fd54f58716b65b1cc129bff9e449a7e1ad4c37b`다. 실행 당시와 동일한 Python 세부 버전 및 엔진 소스 바이트, 명세·시드·판정기·대상 버전을 유지한다. 검산은 현재 결과와 일관성을 대조하며 업무 정확도나 이전 모든 중단 파일을 승인하지 않는다. 기존 증거는 덮어쓰지 않는다.
+
+다음 명령은 고정 시험을 새로 치른 뒤 같은 건을 재사용하는 선택 기능을 비교한다. 먼저 고정 점검을 하는 기존 예제와 나란히 본다. 보강 대조를 요청하지 않은 원본 예제의 비용과 구별한다.
+
+    python -B -m quality_engine campaign --request examples/quota-recheck.json --out runs/full-correct
+    python -B -m quality_engine campaign --request examples/quota-overlap.json --out runs/linked-correct
+    python -B -m quality_engine campaign --request examples/quota-stop.json --out runs/stopped --stop-after 73
+    python -B -m quality_engine campaign --out runs/stopped --resume
+    python -B -m quality_engine verify-run runs/stopped
+
+앞의 두 수정 사본은 각각 102·90회에 16개 관측의 보강 판정을 모두 통과한다. 마지막 사본은 74회에 같은 회귀를 두 번 관측해 5개 입력의 대조를 마치지 못하고 보류한다. 세 원본 모두 HOLD다. 별도 사본에 수정 사항을 적용하는 것은 신뢰된 실행기에서만 허용한다. [단계별 검증 기록](docs/VALIDATION.md)의 15개 보관 실험과 [실험 원장](EXPERIMENT_REGISTRY.md)을 대조한다.
 
 ## 3. 코드 위치
 
 - 고정 회귀는 `plan.py → evaluate.py → report.py`, 예산형 캠페인은 `__main__.py → campaign.plan → audit → journal → campaign_report.export` 순으로 확인한다. SOVIA 로컬 메시지는 `sovia.py`, 읽기 전용 검산은 `receipt.py`다.
 - 정책은 `adaptive`, `transfer`, `selective`, `sequential`, `allocation`, `sampling`, `neighbors`에 나뉜다. 기본은 7단계다. 전수 자료와 사후 명세를 정책 선택에 넘기지 않는다.
 - 가설과 원인은 `relations`, `intervention`, `equivalence`, `dependencies`, `module_values`, `causes`에서 대조한다. 시간 순서 시험은 `scenarios`, `timeline`을 함께 본다. 보정과 전이는 `calibration`, `risk`, `advisory`, `experience`에 있다.
+- 조건부 동등성의 비교 제외와 축소 범위는 `equivalence.Equivalence.exceptions`에서 확인한다. `advisory.from_history`에서 판정한 정상 사례의 오탐률을 제한할 때는 `decided_percent`를 시험 전에 지정한다. 기본 보정 방식과 별도다.
 - 수정 검증은 `repair.py`, `campaign._verify_candidate`, `recheck.py`다. 검토된 코드의 분리 사본만 실행한다. 수정 검증과 제품 원본 판정은 별개다.
 - 다른 실행기의 표준 입출력은 `exchange.stream`, 파일 한 건은 `exchange.advance`다. 대화 중에는 배타적 작성자 잠금을 갖는다. 외부 프로그램의 실행 결과를 알 수 없으면 먼저 대상 측을 확인한다. 무조건 재호출하지 않는다.
 
 ## 4. 판정과 다음 우선순위
 
-실행하는 모든 가설을 승격하지 않았다. 희소 복수 오류, 신호가 없는 공통 오류, 명세 부족과 음의 전이는 [재개 큐](NEXT_ACTIONS.md)에 남았다. 독립 검수와 고객 인수, 운영 배포 및 출시를 수행하지 않았다. 마지막으로 보관한 [이전 인계 누적 기록](https://github.com/hibi89/IL-LABS-Quality-Engine/blob/75a685a63e9c1e6fe61974e98a9951e5ee410941/HANDOFF.md)은 과거 수치와 초기 이슈 번호를 확인하는 자료다.
+희소 복수와 단일 오류를 함께 개선하려던 두 후속 대조는 사전 기준에 미달했다. 희소 복수 오류, 신호가 없는 공통 오류, 명세 부족과 음의 전이는 [재개 큐](NEXT_ACTIONS.md)에 남았다. 독립 검수와 고객 인수, 운영 배포 및 출시를 수행하지 않았다. [이전 인계 누적 기록](https://github.com/hibi89/IL-LABS-Quality-Engine/blob/75a685a63e9c1e6fe61974e98a9951e5ee410941/HANDOFF.md)은 과거 수치와 초기 이슈 번호를 확인하는 자료다.

@@ -168,3 +168,9 @@ exchange --stream은 한 번에 한 요청만 미결 상태로 둔다. stdout에
 Candidate.recheck는 선택적 불리언이다. true이면 고정 스위트를 하나도 바꾸지 않고 별도 사본에 기준·탐색·수치 개입 관측을 대조한다. 계획에 예약한 recheck 비용은 최대 4 × (기준 행 수 + screen + 정수 개입의 최대 호출 수)다. 고정 시험 비용과 재현 예산은 별도다. repair.calls는 기존 고정 시험, repair.recheck.calls는 보강 검사, repair.total_calls는 두 검사의 합계다. 비용 장부에는 recheck 단계가 추가된다.
 
 같은 행 번호, 동일 입력에 일치하는 이전 관측만 합친다. 모든 원래 관측에 개별 명세가 있어야 한다. 미확인·거절·불안정·판정 불가가 남으면 HOLD다. 기존 스위트와 원본 연결을 통과한 경우에만 추가한다. 이전 결과를 사본 원본의 출력 지문과 규칙 단위로 대조한다. 수정안에는 최초에 고정한 개별 판정기를 그대로 적용한다. 두 쌍의 전후 응답 지문과 원본 및 각 사본의 무결성을 확인한다. 검산 불가, 수정안의 오류, 반복 불일치 중 하나라도 있으면 보강 성공으로 표시하지 않는다. 각 runs 배열 위치는 같은 cases의 입력과 연결되고 fault는 original_differs, regression, unresolved, unassessed, unavailable, copy_changed 또는 null이다. 불완전한 배열은 끝까지 검증되지 않은 상태다. 전체 제품 승인이나 추정 관계, 상태 시나리오의 수정 검증으로 확대하지 않는다.
+
+## 추가 선택 기능의 호환성
+
+- QE13-005의 Equivalence.exceptions를 지정하면 쌍 설정 버전이 2가 된다. 계획의 필드별 예외 조건은 입력에만 적용한다. 제외는 명시한 출력 동등성 비교에만 적용하고 개별 명세 판정은 유지한다. 완전한 비교 쌍 중 제외 수는 pairs.exempt, 패널별 마스크는 panels의 exempt에 보존한다. 과거에 선언하지 않았던 예외를 관측 후 추가하면 새 계획으로 시작한다.
+- QE19-004에서 Candidate.reuse_fixed 또는 stop_on_regression은 recheck=True일 때만 지정한다. 장부의 verification으로 이미 지불한 관측은 recheck.links에서 위치·실행 순서·고정 사례 ID·기존 장부 순번에 연결한다. recheck.calls는 추가로 실행한 호출 수다. reused는 다시 판정한 출력 수, incomplete는 네 대조를 끝내지 않은 입력 수, unreviewed는 대조하지 않은 개별 출력 수다. 남은 대조가 있으면 검증된 후보로 표시하지 않는다. 두 옵션 모두 최악 비용을 먼저 예약한다.
+- QE17-007에서 advisory.from_history에 decided_percent를 지정하는 경우 정상 대조의 조건부 목표를 계획에 포함한다. 평가용 라벨을 경고 계산에 사용하지 않는다. comparison.fpr은 개별 판정을 받은 음성만 분모에 넣는다. comparison.overall_fpr은 보류된 음성도 분모에 포함한다. 점수 경고는 명세 위반을 대체하지 않는다. 분모가 없으면 null이다.

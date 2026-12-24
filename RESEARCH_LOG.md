@@ -42,3 +42,11 @@
 |[c74d868](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/c74d86877e82f1a77e2938174a83cb85da026eb2)|QE20-008|외부 file-v2와 표준 입출력의 프로세스 비용|
 |[24fa77a](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/24fa77a64bf8c6ae0b3bdcf185a0288c666f5730)|QE20-009|한 연결 안에서 계획과 앞선 관측의 반복 재생 제거|
 |[75a685a](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/75a685a63e9c1e6fe61974e98a9951e5ee410941)|QE19-003|고정 스위트에 없는 관측점의 수정 후 회귀 확인|
+|[3860c5b](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/3860c5bef9beb379e4d0a821a0e51b4e4127c3a0)|문서|공개 연동 예제를 기능명으로 정리|
+|[3597d17](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/3597d17e0c79470eff455b194863e99238f8b297)|사전등록|대조 위치, 정상 예외, 검증 비용의 수용 기준 고정|
+|[b0f0326](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/b0f0326835a0b5f63e4dda12f0165725fd662925)|QE15-010|한 블록의 첫 실패에서 가까운 점, 임의 점, 반대 점과 회수 대조|
+|[3377158](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/3377158ef18c474c627b5c7750c8d7128092910f)|QE15-010|42,000개 짝 지표 및 단일 오류의 기각 근거 보존|
+|[7c2eed9](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/7c2eed9a4f71a569cb980f14ba384c72b5f2a185)|QE13-005|사전에 고정한 입력 예외와 공통 편향 반증|
+|[9e5e3ee](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/9e5e3eebe90eac7f667a391fb9fb6702cf75a906)|QE19-004|고정 관측 재사용과 반복 회귀의 조기 보류, 이후 두 실험 사전등록|
+|[65ce9ae](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678)|QE17-007, 15-011|판정한 정상 사례에서의 오탐 제한과 희소 오류의 제한적 재탐색|
+|[a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)|자료 번호|기존 점수 통합과 겹친 후속 실험 번호를 정정. 원자료와 요약 수치 동일|
