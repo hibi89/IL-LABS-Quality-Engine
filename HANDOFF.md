@@ -61,3 +61,5 @@ d904498b8accb4b347153463c9571409b75bc1a2 기준 88건 및 SQLite 16건 통과. s
 
 QE11/15 · 23e1f0b7d7ae5f9aafe392ab89870c1610ad9071, 29bb9de8904b2fd72827b71f446de50923b7f8b8. python -m examples.shift 및 python -m examples.sweep runs/new --workers 2. seed와 오류는 examples/paired.py의 평가기에서만 생성한다. 관측 시그니처는 해시 가능한 요약이며 전체 표는 정책에 넘기지 않는다.
 dependencies.analyze → impact, relations.probe → infer, scenarios.exercise → replay. 동적 호출은 미확정으로 남기고 관측 경로만 추가한다. 테스트 fixture와 실서비스를 분리한다.
+
+QE16~18 · reduce_case는 단일한 실패 판별자를 새 상태에서 실행한다. 작은 변경은 부분집합 크기 순서, 큰 변경은 삭제 단위만 확인한다. calibration은 별도 라벨, experience는 대상 제품 계보 ID 단위로 제외한다. 스냅샷에 원본 필드가 남지 않는지 검사하며 지문 자체의 추측 가능성은 남는다.

@@ -39,9 +39,10 @@ def policy(key, observe, designs, d, calls, seed, products):
     if key == '11' or key.startswith('11-'):
         return allocate(*args,reclaim=key!='11-uniform',window=None if key=='11-lifetime' else 40,
                         coverage=key!='11-no-gain')
-    method = {'15':'projection','15-rare':'rare','15-sensitive':'sensitive',
+    method = {'15-diverse':'projection','15':'projection','15-rare':'rare','15-sensitive':'sensitive',
               'no-focus':'sensitive'}.get(key,key)
-    return sample(*args,method=method,reclaim=key.startswith('15'),focus=key!='no-focus')
+    return sample(*args,method=method,reclaim=key.startswith('15'),focus=key!='no-focus',
+                  diversity=key=='15-diverse')
 
 
 def labels(rep, n, d, mode, base):
@@ -49,7 +50,7 @@ def labels(rep, n, d, mode, base):
     rng = Random(807001+rep)
     faults = []
     for j in range(n):
-        for ordinal in range(2 if mode=='double' else 1):
+        for ordinal in range(2 if mode in ('double','same') else 1):
             kind = (rep+j+ordinal)%4
             width,on = ((3,3),(3,2),(4,2),(d,d//2))[kind]
             if mode == 'exact':
@@ -89,7 +90,7 @@ def trial(rep, designs, base, products, training, methods, mode='mixed', caps=CA
                 if mode!='valid' or normal[0]=='ok':
                     for index,mask,target,kind in conditions[j]:
                         if m&mask == target:
-                            flags.append(ERROR+str(index))
+                            flags.append(ERROR if mode=='same' else ERROR+str(index))
                             detected.setdefault((j,index),(training+len(seen),kind))
                 return (flags[0],flags,()) if flags else normal
             start, cpu = perf_counter(), process_time()

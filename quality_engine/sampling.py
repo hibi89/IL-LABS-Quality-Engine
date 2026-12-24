@@ -98,7 +98,7 @@ def proposals(d, method, seed, limit):
 
 
 def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
-           followup=8, focus=True):
+           followup=8, focus=True, diversity=False):
     """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
     if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
             or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
@@ -108,6 +108,15 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
     records = [{} for _ in range(n)]
     first, trace, hits = {}, [], []
+    types = [set() for _ in range(n)]
+    multiple = False
+    def priority(i):
+        penalty = 1
+        if reclaim and i in first:
+            penalty = followup
+            if diversity and multiple and len(types[i])==1:
+                penalty = 1.5
+        return len(records[i])*penalty, i
     pending = [(0,j) for j in range(n)]
     for step in range(budget):
         _, j = heapq.heappop(pending)
@@ -135,12 +144,19 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
         trace.append((j,m,method,status,flags))
         if status.startswith('error:'):
             first.setdefault(j,step+1)
+            types[j].update(f for f in flags if f.startswith('error:'))
+            if not any(f.startswith('error:') for f in flags):
+                types[j].add(status)
+            if diversity and not multiple and len(types[j])>1:
+                multiple = True
+                pending = [priority(i) for _,i in pending]
+                heapq.heapify(pending)
         for flag in flags:
             hits.append(dict(block=j,mask=m,signal=flag,complete=False))
         if k+1 < 1 << d:
-            heapq.heappush(pending,((k+1)*(followup if reclaim and j in first else 1),j))
+            heapq.heappush(pending,priority(j))
     return dict(trace=trace, hits=hits, per_block=list(map(len,records)), budget=budget,
-                first_errors=first, allocation={method:budget})
+                first_errors=first, multiple=multiple, allocation={method:budget})
 
 
 def sampled(run, rows, count=10, dimension=6, seed=0, budget=None, **options):
