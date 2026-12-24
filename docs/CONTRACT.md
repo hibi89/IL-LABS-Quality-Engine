@@ -125,3 +125,6 @@ python -m quality_engine check example.local.json runs/next/observations.json --
 - unverified_reason은 미등록 표현입니다. 정상 바꿔쓰기일 수도 있어 자동 통과를 막고 사람이 확인합니다.
 
 모든 미충족은 사례 FAIL과 전체 HOLD로 처리합니다. 일반 자연어 의미 판단을 제공하지 않습니다. 고객별 사유 목록은 독립 검토하고 비공개로 보관합니다.
+
+## 호환성
+기존 schema 1 jobs, observations, check 계약은 유지한다. campaign 명령은 별도 버전 1의 요청과 로컬 장부를 사용한다. [새 계약과 예제](CAMPAIGN.md)를 참고한다. 실행마다 Python 버전과 엔진 파일 지문을 고정한다. experience 스냅샷 컨테이너 버전 1은 기존 프로필 1과 선택형 프로필 2를 구별한다. 2의 보상은 새 투영과 출력 범주의 신규성이다. 이전 판독기는 2를 거절한다. 서로 다른 보상 정의를 같은 실험으로 합산하지 않는다.

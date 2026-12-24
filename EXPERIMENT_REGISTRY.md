@@ -31,3 +31,5 @@ QE15-003 · python -m examples.diversity ../hull --hull, cohort300 Windows 11 CP
 QE19-001 · tests.test_repair의 고정 3사례, 2판본 2회 12호출. 경계 연산자 수정은 통과, 과도한 수정·검사 변경·소스 오염·예산 부족은 보류. 소스 사본과 원본을 구별하며 신뢰한 콜백에 한정한다.
 
 QE20-001 · Windows 11 Pro / CPython 3.11.9, python -m venv --without-pip ../isolated, python -I install_local.py ../clean1. 독립 폴더로 46파일 복사. demo r4 HOLD→r5 PASS. campaign --request examples/sovia.json --out ../fresh-check --stop-after 31 → --resume. 55호출(기준 2, 탐색 30, 안정성 2, 재현 9, 검증 12). 원본 HOLD, 사본 VERIFIED_CANDIDATE. Chromium 156 로컬 360/420/1024px 오버플로·키보드·다크·선택 유지·외부 요청 0 자체 확인. 한글 경로와 중단 후 변경·누락·동시 쓰기 거부, SOVIA v1 모의 소비자 확인. 실서비스 미연결.
+
+QE18-002 · v1의 정상·단위 비용만 있는 이력은 모든 팔의 평균 점수가 같아 전이가 사실상 무전이로 수렴한다. v2에서 이미 관측한 3·4축 새 투영 비율과 성공 출력 범주의 신규성을 학습한다. 원본 보관 금지, 판정 경고 보상 제외. 의존과 비용 이력은 정수 집계. 11 대조, 150쌍(새 선택 시드 812+20r, 오류 807001+r, r=300..449), 독립 180·340·480·660. 제품별 결과 손실, 동일한 경로, 기록 검증 실패면 기본 승격 거부. 기존 동결 최종군은 재사용하지 않는다. 기법 비교 후 음의 전이는 격리 시험으로 검증한다.

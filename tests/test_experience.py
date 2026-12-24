@@ -50,3 +50,17 @@ class Experience(TestCase):
                 load(path)
             with self.assertRaises(ValueError):
                 save(path,[dict(self.r,extra='leak')])
+
+    def test_diverse_observations(self):
+        runs = self.out['trace']
+        values = [('private-signal',m%2) for j,m,*_ in runs]
+        r = remember('src','build',0,self.d,runs,self.out['costs'],summaries=values)
+        self.assertEqual(r['version'],2)
+        self.assertNotIn('private-signal',str(r))
+        info = select([r],'other',1,self.d)
+        self.assertTrue(any(info['bias'].values()))
+        self.assertFalse(select([r],'src',1,self.d)['sources'])
+        with self.assertRaises(ValueError):
+            remember('src','build',0,self.d,runs,self.out['costs'],summaries=[])
+        with self.assertRaises(ValueError):
+            select([r,dict(r,generation=2),r],'other',3,self.d)

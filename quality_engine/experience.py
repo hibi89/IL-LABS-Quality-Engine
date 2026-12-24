@@ -4,7 +4,7 @@ from math import isclose
 from pathlib import Path
 import re
 
-from .adaptive import adaptive
+from .adaptive import adaptive, _patterns
 from .allocation import allocate
 from .contracts import digest, keys, number, pretty, read, require
 from .selective import fingerprint
@@ -22,7 +22,7 @@ def _token(x):
 def _check(record):
     keys(record,('version','family','source','generation','shape','dimension','outcomes',
                  'graph','arms','events'))
-    _version(record['version'])
+    require(type(record['version']) is int and record['version'] in (1,2),'invalid profile schema')
     _token(record['family'])
     _token(record['source'])
     require(type(record['generation']) is int and 0<=record['generation']<=10**8,'bad generation')
@@ -66,7 +66,7 @@ def _check(record):
     return state
 
 
-def remember(family, revision, generation, designs, trace, costs, graph=None):
+def remember(family, revision, generation, designs, trace, costs, graph=None, *, summaries=None):
     """Only numeric distributions survive. Family must be the stable lineage root."""
     require(type(family) is str and family and type(revision) is str and revision,'missing identity')
     require(designs and len(trace)==len(costs),'missing history')
@@ -78,11 +78,26 @@ def remember(family, revision, generation, designs, trace, costs, graph=None):
     outcomes = [0]*4
     seen = set()
     errors = set()
-    for (j,m,arm,status,flags),cost in zip(trace,costs):
+    covered = Counter()
+    categories = set()
+    if summaries is not None:
+        require(len(summaries)==len(trace) and 2<=d<=8,'signature count or dimension mismatch')
+    for position, ((j,m,arm,status,flags),cost) in enumerate(zip(trace,costs)):
         require(type(j) is int and 0<=j<len(designs) and type(m) is int and 0<=m<1<<d
                 and (j,m) not in seen,'invalid trace')
         seen.add((j,m))
         number(cost,1e-9,1e9)
+        if summaries is not None:
+            # Include control calls in coverage but never credit an arm for them.
+            gains = []
+            for width in (3,4):
+                pattern = _patterns(d,width)[m]
+                gains.append((pattern & ~covered[j,width]).bit_count()/pattern.bit_count())
+                covered[j,width] |= pattern
+            category = (j,digest(summaries[position]))
+            novel = status=='ok' and category not in categories
+            if status=='ok':
+                categories.add(category)
         if arm in ('reduce','control'):
             continue
         require(arm in STRATEGIES and (status in ('ok','unstable','rejected') or
@@ -92,10 +107,13 @@ def remember(family, revision, generation, designs, trace, costs, graph=None):
         counts[arm] += 1
         units[arm] += cost
         # Alerts are excluded. Execution errors are only discovery proxies.
-        rewards[arm] += .25*(status=='ok') + .75*(bucket==3 and (j,status) not in errors)
+        if summaries is None:
+            rewards[arm] += .25*(status=='ok') + .75*(bucket==3 and (j,status) not in errors)
+        else:
+            rewards[arm] += .35*sum(gains) + .30*novel
         if bucket==3:
             errors.add((j,status))
-    record = dict(version=1,family=digest(family),source=digest([family,revision]),
+    record = dict(version=1 if summaries is None else 2,family=digest(family),source=digest([family,revision]),
                   generation=generation,shape=fingerprint(designs),dimension=d,outcomes=outcomes,
                   graph=[len(graph[k]) for k in ('nodes','edges','unknown')] if graph else [0,0,0],
                   arms={k:[counts[k],rewards[k],units[k]] for k in STRATEGIES},events=[])
@@ -118,13 +136,15 @@ def select(records, family, generation, designs, *, half_life=4):
     shape = fingerprint(designs)
     d = len(designs[0]['changes'])
     active = {}
+    versions = set()
     for r in records:
         state = _check(r)
         if r['family']==digest(family) or r['dimension']!=d or r['generation']>generation:
             continue
         key = r['family']
-        if key in active and active[key][0]['generation']==r['generation']:
+        if (key,r['generation']) in versions:
             raise ValueError('ambiguous version')
+        versions.add((key,r['generation']))
         if key not in active or r['generation']>active[key][0]['generation']:
             active[key] = r,state
     weights, sources = Counter(),[]
@@ -144,13 +164,14 @@ def select(records, family, generation, designs, *, half_life=4):
         trust = sum(r['outcomes'])/(sum(r['outcomes'])+32)
         for k,value in bias.items():
             weights[k] += value*similarity*decay*trust
-        sources.append(dict(family=r['family'],revision=r['source'],age=age,
+        sources.append(dict(schema=r['version'],family=r['family'],revision=r['source'],age=age,
                             decay=decay,similarity=similarity,confidence=trust))
     return dict(sources=sources,bias={k:v/len(sources) for k,v in weights.items()})
 
 
 def transfer_window(run, rows, records, family, generation, *, count=10, dimension=6,
                     seed=0, budget=None):
+    records = tuple(records)
     for record in records:
         _check(record)
     def policy(observe,designs,d,limit,key):
@@ -165,6 +186,7 @@ def transfer_window(run, rows, records, family, generation, *, count=10, dimensi
 
 
 def save(path, records):
+    records = list(records)
     for record in records:
         _check(record)
     payload = pretty(dict(version=1,records=records,checksum=digest(records)))
