@@ -56,6 +56,11 @@ def demo():
 
 
 def run(args):
+    if args.command == 'quantities':
+        from .quantities import derive
+        reference,scope = derive(read(args.spec))
+        return ({'spec.json':pretty(reference),'scope.json':pretty(scope)},
+                'PENDING_EVIDENCE | '+scope['manifest_id'],0)
     if args.command == 'reference':
         from .reference import Reference
         material = {}
@@ -208,6 +213,7 @@ def main(argv=None):
                             ("interaction-plan", "propose multivariable experiments"),
                             ("experiment-plan", "propose single-field experiments without executing them"),
                             ("logic", "check event and snapshot consistency"),
+                            ("quantities", "derive a finite reference with explicit decimal units"),
                             ("reference", "reconcile observations with pinned document examples"),
                             ("claims", "compare event claims to optional independent evidence"),
                             ("context", "check prose and structured relationships"),
@@ -251,7 +257,7 @@ def main(argv=None):
         if name in ("discover", "context", "logic"):
             cmd.add_argument("training", type=Path)
             cmd.add_argument("observations", type=Path)
-        if name in ("plan", "check"):
+        if name in ("plan", "check", "quantities"):
             cmd.add_argument("spec", type=Path)
         if name == "check":
             cmd.add_argument("evidence", type=Path)

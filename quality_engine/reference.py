@@ -35,14 +35,18 @@ def _resolve(claims, documents):
     expected = {digest(row['expect']) for row in claims if 'expect' in row}
     rules = tuple(sorted({row['rule'] for row in claims}))
     require(len(rules) <= 16, 'too many rules for one input')
+    holds = any(row['kind']=='hold' for row in claims)
+    values = any(row['kind'] in ('example','derived') for row in claims)
     if 'CHANGED' in states:
         decision = Decision('HOLD', 'changed_source', sources=names)
-    elif len(expected) > 1:
+    elif len(expected) > 1 or (holds and values):
         decision = Decision('HOLD', 'conflict', sources=names)
     elif 'MISSING' in states:
         decision = Decision('UNASSESSED', 'missing_source', sources=names)
     elif any(row['kind'] == 'unresolved' for row in claims):
         decision = Decision('UNASSESSED', 'unresolved', sources=names)
+    elif holds:
+        decision = Decision('HOLD', 'expected_hold', sources=names)
     else:
         kind = 'example' if any(row['kind'] == 'example' for row in claims) else 'derived'
         decision = Decision('PASS', kind, sources=names)
@@ -59,7 +63,8 @@ class Reference:
         # Copy and validate before retaining the answers as typed JSON fingerprints.
         body = decode_json(canonical(manifest))
         keys(body, ('schema', 'id', 'sources', 'cases'))
-        require(type(body['schema']) is int and body['schema'] == 1, 'unsupported reference')
+        require(type(body['schema']) is int and body['schema'] in (1,2), 'unsupported reference')
+        kinds = ('example','derived','unresolved') + (('hold',) if body['schema']==2 else ())
         label(body['id'])
         require(type(materials) is dict and type(body['sources']) is dict
                 and 1 <= len(body['sources']) <= 32, 'expected 1..32 sources')
@@ -82,7 +87,7 @@ class Reference:
         for row in body['cases']:
             keys(row, ('index', 'input', 'rule', 'kind', 'sources'), ('expect',))
             label(row['rule'])
-            require(row['kind'] in ('example', 'derived', 'unresolved')
+            require(row['kind'] in kinds
                     and ('expect' in row) == (row['kind'] != 'unresolved'), 'invalid assertion')
             sources = row['sources']
             require(type(sources) is list and 1 <= len(sources) <= len(documents)
@@ -108,9 +113,12 @@ class Reference:
         if row is None:
             return Decision('UNASSESSED', 'outside_scope')
         decision, rules, expected = row
-        if decision.verdict != 'PASS' or digest(observed) == expected:
+        if decision.verdict != 'PASS' and decision.reason!='expected_hold':
             return decision
-        return Decision('FAIL', decision.reason, rules, decision.sources)
+        if digest(observed) == expected:
+            return decision
+        reason = 'missed_hold' if decision.reason=='expected_hold' else decision.reason
+        return Decision('FAIL', reason, rules, decision.sources)
 
     def review(self, observations):
         """Exhaustive evidence reconciliation. An absent row is not an observed null."""
