@@ -95,7 +95,7 @@ class _Pool:
         return value
 
 
-def schedule(observe,n,d,budget=None,seed=0,*,bias=None):
+def schedule(observe,n,d,budget=None,seed=0,*,bias=None,_prefix=()):
     """observe(block, mask) -> status, iterable of signals, hashable output signature."""
     if type(d) is not int or not 2<=d<=8 or type(n) is not int or not 1<=n<=500:
         raise ValueError('invalid design')
@@ -121,22 +121,26 @@ def schedule(observe,n,d,budget=None,seed=0,*,bias=None):
                 elif not all(m in p.seen for m in controls):
                     score+=1.
             return score
-        idx=max((j for j,p in enumerate(pools) if len(p.seen)<1<<d),key=priority)
-        p=pools[idx]
-        arm=None
-        if step>=screening:
-            while p.queue and p.reductions<d+2:
-                m=p.queue.popleft()
-                if m not in p.seen:
-                    arm='reduce'
-                    p.reductions+=1
-                    break
+        if step < len(_prefix):
+            idx,m,arm = _prefix[step]
+            p = pools[idx]
+        else:
+            idx=max((j for j,p in enumerate(pools) if len(p.seen)<1<<d),key=priority)
+            p=pools[idx]
+            arm=None
+            if step>=screening:
+                while p.queue and p.reductions<d+2:
+                    m=p.queue.popleft()
+                    if m not in p.seen:
+                        arm='reduce'
+                        p.reductions+=1
+                        break
+                if not arm:
+                    m=next((v for v in controls if v not in p.seen),None)
+                    if m is not None:
+                        arm='control'
             if not arm:
-                m=next((v for v in controls if v not in p.seen),None)
-                if m is not None:
-                    arm='control'
-        if not arm:
-            arm,m=p.next(patterns,counts,rewards,step,bias)
+                arm,m=p.next(patterns,counts,rewards,step,bias)
         status,signals,summary=observe(idx,m)
         signals=tuple(signals)
         value=p.update(m,status,signals,summary,patterns[m])
@@ -156,7 +160,7 @@ def schedule(observe,n,d,budget=None,seed=0,*,bias=None):
                 trace=trace,hits=hits,budget=budget)
 
 
-def adaptive(run,rows,count=10,dimension=6,seed=0,budget=None,*,bias=None):
+def adaptive(run,rows,count=10,dimension=6,seed=0,budget=None,*,bias=None,_policy=None):
     """budget includes baseline learning, screening and subset checks."""
     designs=list(blocks(rows,count,dimension,seed))
     if not designs:
@@ -181,8 +185,11 @@ def adaptive(run,rows,count=10,dimension=6,seed=0,budget=None,*,bias=None):
         cache[j]['status'][m]=status
         cache[j]['values'][m]=y
         return status,sorted(alerts),signature(y)
-    result=schedule(observe,len(designs),dimension,
-                    None if budget is None else budget-len(rows),seed,bias=bias)
+    limit = None if budget is None else budget-len(rows)
+    if _policy is None:
+        result=schedule(observe,len(designs),dimension,limit,seed,bias=bias)
+    else:
+        result=_policy(observe,designs,dimension,limit,seed)
     for spec,data in zip(designs,cache):
         spec['axes']=list(spec['changes'])
         full=[m for m in data['status'] if all(s in data['status'] for s in subsets(m))]

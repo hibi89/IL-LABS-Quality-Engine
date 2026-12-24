@@ -47,3 +47,7 @@
 ### 2026-12-24 KST · feature/experience-transfer
 
 기준 feature/adaptive-budget @ ba3d54e83d2fac05a1144b93a821aa59b3c3e6f6. transfer.learn, prior, transfer 및 선택적 탐색 가중치를 추가했다. 기존 기본 경로 유지. 로컬 compileall, unittest 84건, 합성 데모, SQLite 16건 통과. 이력 없는 경우와 잘못된 이력, 예산, 중복, 개인정보 필드 제외를 검사했다. 타 제품 평가에서 예산에 따라 손해가 발생하므로 실험 옵션 유지. 다음은 독립 제품의 확정 결함으로 재검증. 공식 인수 UNASSESSED, 독립 검수 및 배포 NOT_RUN.
+
+### 2026-12-24 KST 시작 · feature/selective-transfer
+
+기준 feature/experience-transfer @ a48addd1fd72da47d97b58f88ea0f6ec5de14955. 입력 유형 비중과 과거 전략 요약으로 후보를 선택하고 동일 블록에서 두 전략을 비교한다. 예산과 관찰 이력을 공유하며 기존 기본 경로를 유지했다. 로컬 compileall, unittest 88건, 데모, SQLite 16건 통과. 소규모 예산에서 검출 손실이 관측돼 기본 전환 보류. 다음은 평가용 확정 결함 확보와 초기 탐색 비용 개선. 공식 인수 UNASSESSED, 독립 검수·배포 NOT_RUN.
