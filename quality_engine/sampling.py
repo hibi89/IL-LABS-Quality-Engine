@@ -110,12 +110,14 @@ def contradictory(seen):
 
 
 def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
-           followup=8, focus=True, diversity=False, hull=False):
+           followup=8, focus=True, diversity=False, hull=False, serial=False):
     """Stratify over blocks. Exceptions reduce, never erase, future block priority."""
     if (type(n) is not int or not 1 <= n <= 500 or type(d) is not int or not 2 <= d <= 12
             or type(budget) is not int or not 1 <= budget <= min(n*(1 << d),8192)
             or type(followup) is not int or not 1 <= followup <= 64 or method not in METHODS):
         raise ValueError('invalid sampling plan')
+    if type(serial) is not bool or serial and (not reclaim or hull or diversity):
+        raise ValueError('serial requires a separate single-hit experiment')
     limit = min(1 << d, max((budget+n-1)//n, 32))
     orders = [list(proposals(d,method,seed+j,limit)) for j in range(n)]
     records = [{} for _ in range(n)]
@@ -124,6 +126,10 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     multiple = False
     complex_blocks = set()
     def priority(i):
+        if serial:
+            # Finish the first unhit block before beginning the next. If all
+            # have failed, spend the rest on the least explored hit blocks.
+            return (1+len(records[i]) if i in first else 0),i
         penalty = 1
         if reclaim and i in first:
             penalty = followup

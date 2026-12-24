@@ -36,6 +36,8 @@ def policy(key, observe, designs, d, calls, seed, products):
         rule = key[3:] if key[3:] in RULES else 'value'
         return sequential_screen(observe,designs,d,calls,seed,products,rule=rule,
                                  early=key!='10-fixed-size',spread=key!='10-local')
+    if key=='15-serial':
+        return sample(*args,serial=True)
     if key=='15-defer':
         # In 6 dimensions a hit now postpones the block behind every unhit one.
         if d!=6:
