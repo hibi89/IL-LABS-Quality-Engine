@@ -1,0 +1,167 @@
+"""Conservative local call and data graph. Parsing never imports the target."""
+import ast
+from collections import defaultdict
+
+from .contracts import digest, label, keys, require
+
+KINDS = ('input','output','log','state')
+
+
+def _cycles(graph):
+    # Iterative Kosaraju avoids recursion on long chains.
+    reverse = defaultdict(set)
+    for node, successors in graph.items():
+        for other in successors:
+            reverse[other].add(node)
+    visited, finished = set(), []
+    for start in sorted(graph):
+        stack = [(start,False)]
+        while stack:
+            node, leaving = stack.pop()
+            if leaving:
+                finished.append(node)
+            elif node not in visited:
+                visited.add(node)
+                stack.append((node,True))
+                stack.extend((v,False) for v in graph[node])
+    visited.clear()
+    groups = []
+    for node in reversed(finished):
+        stack, group = [node], []
+        while stack:
+            current = stack.pop()
+            if current not in visited:
+                visited.add(current)
+                group.append(current)
+                stack.extend(reverse[current])
+        if len(group)>1 or node in graph[node]:
+            groups.append(sorted(group))
+    return sorted(groups)
+
+
+def _python(sources):
+    functions, aliases, unknown, blocked = {}, {}, [], set()
+
+    def index(module, parent, body, owner=None):
+        for node in body:
+            name = getattr(node,'name','')
+            path = parent+'.'+name
+            if isinstance(node,ast.ClassDef):
+                index(module,path,node.body,path)
+            if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+                if path in functions:
+                    blocked.add(path)
+                functions[path] = module, parent, owner, node
+                index(module,path,node.body)
+            if parent == module:
+                if isinstance(node,ast.Import):
+                    for item in node.names:
+                        first = item.name.split('.')[0]
+                        aliases[module,item.asname or first] = item.name if item.asname else first
+                if isinstance(node,ast.ImportFrom):
+                    for item in node.names:
+                        base = module.split('.')[:-node.level] if node.level else []
+                        aliases[module,item.asname or item.name] = '.'.join(
+                            v for v in (*base,node.module,item.name) if v)
+    for module,code in sources.items():
+        require(type(code) is str and len(code)<=1_000_000, 'invalid source')
+        try:
+            tree = ast.parse(code)
+            index(module,module,tree.body)
+        except (SyntaxError,RecursionError,ValueError):
+            unknown.append([module,0,'parse'])
+    edges = set()
+    for caller,(module,parent,owner,fn) in functions.items():
+        if fn.decorator_list or caller in blocked:
+            unknown.append([caller,fn.lineno,'decorated_or_redefined'])
+        names = {a.arg for a in (*fn.args.args,*fn.args.posonlyargs,*fn.args.kwonlyargs)}
+        stack = list(fn.body)
+        calls = []
+        while stack:
+            node = stack.pop()
+            if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
+                if isinstance(node,ast.Lambda):
+                    unknown.append([caller,node.lineno,'lambda'])
+                continue
+            if isinstance(node,ast.Name) and isinstance(node.ctx,ast.Store):
+                names.add(node.id)
+            if isinstance(node,ast.Call):
+                calls.append(node)
+            stack.extend(ast.iter_child_nodes(node))
+        for call in calls:
+            target = call.func
+            chain = []
+            while isinstance(target,ast.Attribute):
+                chain.insert(0,target.attr)
+                target = target.value
+            options = []
+            if isinstance(target,ast.Name):
+                name = target.id
+                if owner and name in ('self','cls') and chain:
+                    options = ['.'.join([owner,*chain])]
+                elif name not in names:
+                    if (module,name) in aliases:
+                        options = ['.'.join([aliases[module,name],*chain])]
+                    elif not chain:
+                        options = [scope+'.'+name for scope in (caller, parent if not owner else module, module)]
+            matches = [x for x in options if x in functions and x not in blocked]
+            if matches:
+                # Edges point from dependency to consumer, so changes flow forward.
+                edges.add((matches[0],caller,'static'))
+            else:
+                unknown.append([caller,call.lineno,'dynamic_or_external'])
+    return set(functions),edges,unknown
+
+
+ANALYZERS = {'python':_python}
+
+
+def analyze(sources, observations=(), *, language='python'):
+    """Observations are trusted, explicit provenance events with opaque field IDs."""
+    require(isinstance(sources,dict) and 1<=len(sources)<=128,'invalid modules')
+    for key in sources:
+        label(key)
+    if language not in ANALYZERS:
+        return dict(version=1,nodes=[],edges=[],cycles=[],unknown=[['language',0,'unsupported']],
+                    status='UNASSESSED')
+    nodes,edges,unknown = ANALYZERS[language](sources)
+    for i,event in enumerate(observations):
+        require(i<8192,'too many events')
+        keys(event,('function','reads','writes'),('caller',))
+        fn = event['function']
+        require(fn in nodes,'unresolved event function')
+        if 'caller' in event:
+            require(event['caller'] in nodes,'unresolved caller')
+            edges.add((fn,event['caller'],'observed'))
+        for direction in ('reads','writes'):
+            require(type(event[direction]) is list and len(event[direction])<=128,'invalid event')
+            for ref in event[direction]:
+                require(type(ref) is str and ':' in ref,'invalid data reference')
+                kind,key = ref.split(':',1)
+                require(kind in KINDS,'unknown data kind')
+                label(key)
+                edges.add((ref,fn,'read') if direction=='reads' else (fn,ref,'write'))
+    graph = {node:set() for node in nodes}
+    for src,dst,_ in edges:
+        graph.setdefault(src,set()).add(dst)
+        graph.setdefault(dst,set())
+    cycles = _cycles(graph)
+    return dict(version=1,source_id=digest(sources),nodes=sorted(graph),
+                edges=[list(e) for e in sorted(edges)],cycles=cycles,unknown=sorted(unknown),
+                status='PARTIAL' if unknown or cycles else 'STATIC_CANDIDATE')
+
+
+def impact(graph, changed):
+    reached = set(changed)
+    require(reached and reached.issubset(graph['nodes']),'unknown changed node')
+    adjacency = defaultdict(set)
+    for src,dst,_ in graph['edges']:
+        adjacency[src].add(dst)
+    pending = list(reached)
+    while pending:
+        for node in adjacency[pending.pop()]:
+            if node not in reached:
+                reached.add(node)
+                pending.append(node)
+    return dict(affected=sorted(reached),status=graph['status'],
+                unresolved=len(graph['unknown']),cycles=[c for c in graph['cycles'] if reached.intersection(c)])

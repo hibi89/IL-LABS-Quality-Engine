@@ -60,3 +60,4 @@
 d904498b8accb4b347153463c9571409b75bc1a2 기준 88건 및 SQLite 16건 통과. sequential.sequential은 adaptive의 선택 경로다. 마스크 0은 훈련 후 별도 안정성 확인 단계다. 파일럿과 본탐색 사이 동일 (블록, 마스크)는 한 번만 부른다. 확률은 관측 대리효용의 비교에만 쓴다. experiment registry와 tests/test_sequential.py 참조.
 
 QE11/15 · 23e1f0b7d7ae5f9aafe392ab89870c1610ad9071, 29bb9de8904b2fd72827b71f446de50923b7f8b8. python -m examples.shift 및 python -m examples.sweep runs/new --workers 2. seed와 오류는 examples/paired.py의 평가기에서만 생성한다. 관측 시그니처는 해시 가능한 요약이며 전체 표는 정책에 넘기지 않는다.
+dependencies.analyze → impact, relations.probe → infer, scenarios.exercise → replay. 동적 호출은 미확정으로 남기고 관측 경로만 추가한다. 테스트 fixture와 실서비스를 분리한다.
