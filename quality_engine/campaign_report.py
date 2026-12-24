@@ -86,10 +86,12 @@ def render(report):
     impact_note = ''
     if change:
         targets = ', '.join(change.get('modified',[])+change.get('added',[])+change.get('removed',[]))
+        bindings = ', '.join(change.get('bindings',[]))
+        context = (f'바뀐 모듈 변수　{safe(bindings)}<br>' if bindings else '')
         previous = ', '.join(change.get('previous',{}).get('affected',[]))
         current = ', '.join(change.get('current',{}).get('affected',[]))
         impact_note = (f'<section><h2>변경 영향 추정</h2><p>상태　{safe(change["status"])}<br>'
-                       f'바뀐 함수　{safe(targets or "미확인")}<br>'
+                       f'바뀐 함수　{safe(targets or "미확인")}<br>{context}'
                        f'기존 영향 범위　{safe(previous or "미확인")}<br>'
                        f'수정판 정적 추정　{safe(current or "미확인")}</p>'
                        '<small>이전 관측이 수정판에서도 유지된다고 가정하지 않습니다.</small></section>')

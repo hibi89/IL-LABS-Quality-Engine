@@ -3,6 +3,7 @@ import ast
 from collections import defaultdict
 
 from .contracts import digest, label, keys, require
+from .module_values import collect as module_values
 
 KINDS = ('input','output','log','state')
 
@@ -41,6 +42,7 @@ def _cycles(graph):
 
 def _python(sources):
     functions, aliases, unknown, blocked = {}, {}, [], set()
+    trees = {}
 
     def index(module, parent, body, owner=None):
         for node in body:
@@ -68,6 +70,7 @@ def _python(sources):
         try:
             tree = ast.parse(code)
             index(module,module,tree.body)
+            trees[module] = tree
         except (SyntaxError,RecursionError,ValueError):
             unknown.append([module,0,'parse'])
     edges = set()
@@ -110,7 +113,8 @@ def _python(sources):
                 edges.add((matches[0],caller,'static'))
             else:
                 unknown.append([caller,call.lineno,'dynamic_or_external'])
-    return set(functions),edges,unknown
+    bindings,reads,issues = module_values(trees,sources,functions,aliases)
+    return set(functions),edges|reads,unknown+issues,bindings
 
 
 ANALYZERS = {'python':_python}
@@ -124,7 +128,7 @@ def analyze(sources, observations=(), *, language='python'):
     if language not in ANALYZERS:
         return dict(version=1,nodes=[],edges=[],cycles=[],unknown=[['language',0,'unsupported']],
                     status='UNASSESSED')
-    nodes,edges,unknown = ANALYZERS[language](sources)
+    nodes,edges,unknown,bindings = ANALYZERS[language](sources)
     for i,event in enumerate(observations):
         require(i<8192,'too many events')
         keys(event,('function','reads','writes'),('caller',))
@@ -141,12 +145,12 @@ def analyze(sources, observations=(), *, language='python'):
                 require(kind in KINDS,'unknown data kind')
                 label(key)
                 edges.add((ref,fn,'read') if direction=='reads' else (fn,ref,'write'))
-    graph = {node:set() for node in nodes}
+    graph = {node:set() for node in nodes|bindings.keys()}
     for src,dst,_ in edges:
         graph.setdefault(src,set()).add(dst)
         graph.setdefault(dst,set())
     cycles = _cycles(graph)
-    return dict(version=1,source_id=digest(sources),nodes=sorted(graph),
+    return dict(version=1,source_id=digest(sources),nodes=sorted(graph),bindings=bindings,
                 edges=[list(e) for e in sorted(edges)],cycles=cycles,unknown=sorted(unknown),
                 status='PARTIAL' if unknown or cycles else 'STATIC_CANDIDATE')
 
@@ -214,13 +218,15 @@ def changes(before,after, *, previous=(), current=()):
         if not names:
             return dict(affected=[],status=graph['status'],unresolved=len(graph['unknown']),cycles=[])
         return impact(graph,names)
-    prior = side(old,changed+removed)
-    proposed = side(new,changed+added)
+    bindings = sorted(k for k in old['bindings'].keys()|new['bindings'].keys()
+                      if old['bindings'].get(k)!=new['bindings'].get(k))
+    prior = side(old,changed+removed+[k for k in bindings if k in old['bindings']])
+    proposed = side(new,changed+added+[k for k in bindings if k in new['bindings']])
     partial = context or ambiguous or old['status']=='PARTIAL' or new['status']=='PARTIAL'
     return dict(**base,status='PARTIAL' if partial else 'STATIC_CANDIDATE',
                 modified=changed,removed=removed,added=added,module_changes=context,
-                ambiguous=ambiguous,previous=prior,current=proposed,
-                observed_after=any(k!='static' for _,_,k in new['edges']))
+                bindings=bindings,ambiguous=ambiguous,previous=prior,current=proposed,
+                observed_after=any(k in ('observed','read','write') for _,_,k in new['edges']))
 
 
 def candidate_impact(sources,previous,source_sha,candidate):

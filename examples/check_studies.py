@@ -116,3 +116,5 @@ if __name__=='__main__':
     directory = ROOT/'QE16-006'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE16-006',len(measurements),match(directory/'summary.csv',costs(measurements)))
+    from .module_changes import rows
+    print('QE12-003',match(ROOT/'QE12-003'/'reference.csv',rows()),24)
