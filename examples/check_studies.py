@@ -226,3 +226,15 @@ if __name__=='__main__':
         print('QE15-015',family,len(measurements),match(directory/'summary.csv',admission_summary(measurements)),
               match(directory/'cost.csv',admission_cost(measurements)))
         del measurements
+
+    from .exact_study import summary as exact_summary
+    from .replay_periods import compare as reconcile_periods
+    directory = ROOT/'QE17-011'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE17-011',len(measurements),match(directory/'summary.csv',exact_summary(measurements)),
+          match(directory/'replay.csv',reconcile_periods()))
+
+    from .scope_study import summary as scope_summary
+    directory = ROOT/'QE17-012'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE17-012',len(measurements),match(directory/'summary.csv',scope_summary(measurements)))
