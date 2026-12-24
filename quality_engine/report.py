@@ -5,7 +5,10 @@ STATES = {"AT_TARGET": "목표 도달", "AWAY": "목표에서 멀어짐", "CLOSE
           "INCOMPLETE": "측정 누락", "LATERAL": "같은 거리", "STALLED": "변화 없음",
           "BASELINE": "첫 측정"}
 
-ISSUES = {"wrong_facts": "업무 판단 불일치", "outside_band": "화면 허용 오차 초과",
+ISSUES = {"wrong_decision": "판정 코드 오류", "invalid_decision": "판정 형식 오류",
+          "invalid_reason": "사유 누락 또는 형식 오류", "incompatible_reason": "다른 판정 사유",
+          "unverified_reason": "미등록 문구 · 사람 검토 필요",
+          "wrong_facts": "업무 판단 불일치", "outside_band": "화면 허용 오차 초과",
           "value_mismatch": "기대값 불일치", "missing_evidence": "증거 누락",
           "timeout": "시간 초과", "unavailable": "환경 미확인", "crash": "실행 오류"}
 

@@ -5,6 +5,7 @@ from itertools import permutations
 
 from .contracts import canonical, digest, keys, label, number, require
 from .matrix import matrix
+from .reasons import compile_policy
 
 
 @dataclass(frozen=True)
@@ -58,13 +59,15 @@ def build(spec):
     requirements = set()
     counts = {}
 
-    def add(req, part, data, answer, bands=None):
+    def add(req, part, data, answer, bands=None, reasons=None):
         nonlocal expanded
         counts[req] = counts.get(req, 0) + 1
         case = f"{req}/{counts[req]:04d}"
         require(len(jobs) < 4096, "case limit exceeded")
         jobs.append({"id": case, "input": data})
         oracle[case] = {"requirement": req, "part": part, "expect": answer, "bands": bands}
+        if reasons is not None:
+            oracle[case]["reasons"] = reasons
         expanded += len(canonical(jobs[-1])) + len(canonical(oracle[case]))
         require(expanded <= 8_000_000, "expanded plan exceeds 8 MB")
 
@@ -84,8 +87,12 @@ def build(spec):
         requirements.add(key)
         require(type(check["cases"]) is list and check["cases"], "empty check")
         for item in check["cases"]:
-            keys(item, ["input", "expect"])
-            add(key, part, item["input"], item["expect"])
+            keys(item, ["input", "expect"], ["reasons"])
+            reasons = None
+            if "reasons" in item:
+                label(item["expect"])
+                reasons = compile_policy(item["reasons"])
+            add(key, part, item["input"], item["expect"], reasons=reasons)
 
     rows = [{}]
     if "matrix" in spec:

@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction
 
 from .contracts import canonical, digest, keys, label, number, require
+from .reasons import reason_issues
 from .math_tools import cosine, trajectory
 
 
@@ -19,7 +20,9 @@ def compare(rule, item):
     result = {"issues": []}
     issues = result["issues"]
     bands = rule["bands"]
-    if bands is None:
+    if "reasons" in rule:
+        issues.extend(reason_issues(rule["reasons"], rule["expect"], actual))
+    elif bands is None:
         if canonical(rule["expect"]) != canonical(actual):
             issues.append("value_mismatch")
     else:
