@@ -1,5 +1,7 @@
 # IL LABS Quality Engine
 
+[Persistent 개발 시작](START_HERE.md) · [최종설계](MASTER_PLAN.md) · [다음 작업](NEXT_ACTIONS.md)
+
 **이번 수정에서 무엇이 좋아졌고, 어떤 오류가 다시 생겼을까?**
 
 AI와 함께 개발할 때 같은 시험 계획을 여러 판본에 적용하고, 실패·재발·증거 누락을 사례 ID로 추적하는 로컬 검수 도구입니다. Python 표준 라이브러리만 사용합니다. 서버, API 키, 패키지 설치가 필요 없습니다.

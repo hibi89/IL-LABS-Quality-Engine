@@ -8,3 +8,7 @@ This public repository contains the reusable checker and synthetic examples. Kee
 4. Run `python -m compileall -q quality_engine examples tests`, `python -m unittest discover -v` and `python -m quality_engine demo`. Check the three SQLite commands in README.md when changing jobs, evidence or scoring.
 5. Keep raw case failures, missing measurements and release approval distinct. Never count generated variants as distinct requirements or enable deployment on a local PASS.
 6. A change to the plan, oracle or case identity requires fresh observations. Maintain compatibility notes for schema changes. Preserve the original observations outside the public tree.
+
+## Persistent development
+
+On feature/autonomous-quality-engine, read [START_HERE.md](START_HERE.md) and follow the linked design, evaluation contract and resume queue. Keep private adapters and evaluation records outside this repository.

@@ -51,3 +51,7 @@
 ### 2026-12-24 KST 시작 · feature/selective-transfer
 
 기준 feature/experience-transfer @ a48addd1fd72da47d97b58f88ea0f6ec5de14955. 입력 유형 비중과 과거 전략 요약으로 후보를 선택하고 동일 블록에서 두 전략을 비교한다. 예산과 관찰 이력을 공유하며 기존 기본 경로를 유지했다. 로컬 compileall, unittest 88건, 데모, SQLite 16건 통과. 소규모 예산에서 검출 손실이 관측돼 기본 전환 보류. 다음은 평가용 확정 결함 확보와 초기 탐색 비용 개선. 공식 인수 UNASSESSED, 독립 검수·배포 NOT_RUN.
+
+### 2026-12-25 KST · feature/autonomous-quality-engine
+
+기준 feature/selective-transfer @ c7e801339fbe63cc7a9e594cc471c5ba06cdc618. [실행 진입점](START_HERE.md)과 [다음 작업](NEXT_ACTIONS.md)을 확인한다. QE-10~20 최종설계 및 지침 인계. 구현 변경 없음. QE-10 READY, 신규 실험·독립 검수·배포 NOT_RUN, 공식 인수 UNASSESSED. 7단계 기본 정책 유지.
