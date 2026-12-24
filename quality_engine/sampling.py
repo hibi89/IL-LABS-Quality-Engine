@@ -10,6 +10,7 @@ from .interactions import order, rotate
 from .neighbors import Neighborhood, SecondLook
 from .census import Census
 from .confirmation import Confirmation, Eligible
+from .admission import Admission
 
 BASES = (2,3,5,7,11,13,17,19,23,29,31,37)
 METHODS = ('random','pairwise','rotation','unrotated','halton','orthogonal',
@@ -184,7 +185,7 @@ def sample(observe, n, d, budget, seed=0, *, method='projection', reclaim=True,
     second = None if contrast is None else SecondLook(n, d, seed, contrast)
     if census is not None and (sweep != 8 or neighbors != d or second is not None):
         raise ValueError('census needs an exclusive full-neighborhood sweep of eight')
-    rule = (Eligible if census in Eligible.designs else
+    rule = (Admission if census in Admission.designs else Eligible if census in Eligible.designs else
             Confirmation if census in Confirmation.designs else Census)
     search = None if census is None else rule(n, d, budget, seed, census, proposals)
     limit = min(1 << d, max((budget+n-1)//n, 32))

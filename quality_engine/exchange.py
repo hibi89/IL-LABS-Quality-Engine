@@ -85,7 +85,7 @@ def _prepare(spec, folder):
     root = Path(folder)
     spec,settings = _settings(spec)
     require(spec.get('policy') in ('legacy7','window11','projection15','diverse15','hull15',
-                                   'serial15','group15','round15','cyclic15','neighbor15','census15','confirm15','eligible15'),
+                                   'serial15','group15','round15','cyclic15','neighbor15','census15','confirm15','eligible15','admission15'),
             'unsupported offline policy')
     require(not root.is_symlink(),'invalid exchange root')
     adapter = Adapter(spec['adapter'],'v2' if settings else 'v1','unassessed',_Response(),**settings)
