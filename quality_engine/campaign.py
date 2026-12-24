@@ -21,7 +21,7 @@ from .reference import Reference
 from .sampling import sample
 from .sequential import sequential_screen
 
-POLICIES = ('legacy7','sequential10','window11','projection15','diverse15','hull15','transfer18','serial15','group15','round15','cyclic15','neighbor15','census15','confirm15','eligible15','admission15')
+POLICIES = ('legacy7','sequential10','window11','projection15','diverse15','hull15','transfer18','serial15','group15','round15','cyclic15','neighbor15','census15','confirm15','eligible15','admission15','projected15')
 
 
 @dataclass(frozen=True)
@@ -185,10 +185,10 @@ def _policy(observe, designs, spec, adapter):
                                  compare=lambda j,m:observe(j,m,comparison=True))
     if p in ('window11','transfer18'):
         return allocate(observe,n,d,limit,seed,bias=(spec['transfer'] or {}).get('bias'))
-    if p in ('neighbor15','census15','confirm15','eligible15','admission15'):
+    if p in ('neighbor15','census15','confirm15','eligible15','admission15','projected15'):
         return sample(observe,n,d,limit,seed,diversity=True,hull=True,sweep=8,neighbors=d,
                       census={'census15':'census','confirm15':'confirm','eligible15':'eligible',
-                              'admission15':'admission'}.get(p))
+                              'admission15':'admission','projected15':'pairs'}.get(p))
     if p=='cyclic15':
         return sample(observe,n,d,limit,seed,method='cyclic',diversity=True,hull=True)
     if p=='round15':

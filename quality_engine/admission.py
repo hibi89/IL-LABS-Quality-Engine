@@ -1,4 +1,5 @@
 """Reorder untested candidates under an explicitly provisional input-domain hypothesis."""
+from .projections import PairConstraint
 from .confirmation import Eligible, _small, greedy
 
 
@@ -53,19 +54,17 @@ class Constraint:
         return bits,self.anchor&bits
 
 
-def _partition(order,bits,value):
-    """Stable priority only. An incompatible candidate remains in the queue."""
-    if not bits:
-        return iter(order)
-    return iter(sorted(order,key=lambda m:m&bits!=value))
-
-
 class Admission(Eligible):
-    designs = ('admission','rank-spread','rank-finish','rank-all')
+    legacy = ('admission','rank-spread','rank-finish','rank-all')
+    projected = ('pairs','pairs-positive','pairs-first','pairs-spread')
+    designs = legacy+projected
 
     def __init__(self,n,d,*args):
         super().__init__(n,d,*args)
-        self.constraints = [Constraint(d) for _ in range(n)]
+        self.pairs = self.mode in self.projected
+        cls = PairConstraint if self.pairs else Constraint
+        self.constraints = [cls(d) for _ in range(n)]
+        self.deferred = [0]*n
         self.sources = {}
         self.ranked = {}
         self.first_open = {}
@@ -73,7 +72,34 @@ class Admission(Eligible):
         self.promoting = False
 
     def _condition(self,j):
+        if self.pairs:
+            return self.constraints[j].condition(first=self.mode=='pairs-first',
+                                                 positive=self.mode=='pairs-positive')
         return self.constraints[j].condition(self.mode=='rank-all')
+
+    def _priority(self,m,key):
+        bits,value = key
+        if self.pairs:
+            bit = 1<<m
+            return 1 if bits&bit else -1 if value&bit else 0
+        return int(m&bits!=value)
+
+    def _front(self,j,order,k,key):
+        # Positive ordering is a separate comparison. Unknown masks remain ahead
+        # of predicted rejections, even if there is no predicted acceptance.
+        candidates = (-1,0) if self.pairs and key[1] else (0,)
+        prefix = None
+        for tier in candidates:
+            target = next((m for m in order[k:] if self._priority(m,key)==tier),None)
+            if target is None and len(order)<self.size:
+                if prefix is None:
+                    prefix = set(order[:k])
+                proposal = self.propose(self.d,'projection',self.seed+j,self.size)
+                target = next((m for m in proposal if m not in prefix and
+                               self._priority(m,key)==tier),None)
+            if target is not None:
+                return target
+        return None
 
     def _spread(self,i,records):
         if self.mode=='rank-finish':
@@ -86,32 +112,34 @@ class Admission(Eligible):
             self.first_open[i] = 0
         key = self._condition(i)
         if i not in self.ranked or self.ranked[i][0]!=key:
-            self.ranked[i] = (key,_partition(self.sources[i],*key))
+            source = self.sources[i]
+            queue = sorted(source,key=lambda m:self._priority(m,key)) if key[0] else source
+            self.ranked[i] = key,iter(queue)
         target = next(m for m in self.ranked[i][1] if m not in records[i])
         return i,target,'spread'
 
     def prepare(self,j,order,k):
         block,mask,kind = self.pending
-        bits,value = self._condition(j)
-        changed = False
-        if bits and kind=='spread' and self.mode!='rank-finish':
+        key = self._condition(j)
+        changed = ranked = False
+        if key[0] and kind=='spread' and self.mode!='rank-finish':
             source = self.sources[j]
             seen = set(order[:k])
             while source[self.first_open[j]] in seen:
                 self.first_open[j] += 1
             changed = mask!=source[self.first_open[j]]
-            self.preferred += int(mask&bits==value)
-        elif bits and kind in ('scan','confirm','finish') and self.mode!='rank-spread':
+            ranked = self._priority(mask,key)<=0
+        elif (key[0] and kind in ('scan','confirm','finish')
+              and self.mode not in ('rank-spread','pairs-spread')):
             # Keep direct opposite and neighbor contrasts, including predicted rejections.
-            target = next((m for m in order[k:] if m&bits==value),None)
-            if target is None and len(order)<self.size:
-                seen = set(order[:k])
-                proposal = self.propose(self.d,'projection',self.seed+j,self.size)
-                target = next((m for m in proposal if m&bits==value and m not in seen),None)
+            target = self._front(j,order,k,key)
             if target is not None:
-                self.preferred += 1
+                ranked = True
                 changed = target!=order[k]
                 self.pending = block,target,kind
+        if self.pairs and ranked:
+            self.deferred[j] |= key[0] & ~self.constraints[j].seen
+        self.preferred += int(ranked)
         self.promoting = changed
         self.promotions += int(changed)
         super().prepare(j,order,k)
@@ -126,7 +154,13 @@ class Admission(Eligible):
 
     def summary(self):
         rules = self.constraints
-        return dict(super().summary(),learned=sum(c.learned for c in rules),
+        extras = {}
+        if self.pairs:
+            # Include every mask ever placed in the last tier. The evaluator can
+            # check these after the search, even if the model was later refuted.
+            extras = dict(deferred_masks=[hex(bits) for bits in self.deferred],
+                          deferred_count=sum(bits.bit_count() for bits in self.deferred))
+        return dict(super().summary(),**extras,learned=sum(c.learned for c in rules),
                     refuted=sum(c.refuted for c in rules),
                     withdrawn=sum(c.learned and c.refuted for c in rules),
                     preferred=self.preferred,promotions=self.promotions,

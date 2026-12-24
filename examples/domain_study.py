@@ -52,7 +52,8 @@ def targets(rep,mode,scope,observed):
     return 4*width,failed,digest([selected,sorted(failed)])
 
 
-def evaluate(rep,designs,observed,profiles,*,budgets=BUDGETS,methods=METHODS,additional=()):
+def evaluate(rep,designs,observed,profiles,*,budgets=BUDGETS,methods=METHODS,additional=(),
+             audit=None):
     require(len(designs)==len(observed)==20 and all(len(b['changes'])==6 for b in designs)
             and all(len(b)==64 and b[0][0]=='ok' and
                     all(v[0] in ('ok','rejected') for v in b) for b in observed),'wrong base')
@@ -89,6 +90,8 @@ def evaluate(rep,designs,observed,profiles,*,budgets=BUDGETS,methods=METHODS,add
                     extra = {tag:detail.get(tag) for tag in ('census_stop','empty_at',
                              'empty_rejected','single_at','single_rejected','repeat_at',
                              'paid_confirm','paid_finish','paid_spread',*additional)}
+                    if audit is not None:
+                        extra.update(audit(name,detail))
                     result.append(dict(rep=rep,scope=scope,mode=mode,method=name,budget=budget,
                         total=total,feasible=len(failed),found=len(found),first=found[0] if found else None,
                         at80=at(80),at95=at(95),ok=counts['ok'],rejected=counts['rejected'],

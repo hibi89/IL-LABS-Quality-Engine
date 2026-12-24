@@ -11,7 +11,7 @@ from . import domain_study as domain
 
 REPS = range(11300,11450)
 FAMILIES = ('fixed','nonlinear')
-METHODS = tuple(k for k in domain.METHODS if k!='census')+Admission.designs
+METHODS = tuple(k for k in domain.METHODS if k!='census')+Admission.legacy
 REFERENCES = ('7','confirm','eligible','rank-spread','rank-finish','rank-all')
 EXTRA = ('learned','refuted','withdrawn','preferred','promotions','promoted_rejections')
 
@@ -47,7 +47,7 @@ def simulate(family,rep):
 
 
 def validate(row):
-    if row['method'] in Admission.designs:
+    if row['method'] in Admission.legacy:
         learned,refuted,withdrawn,preferred,promotions,wrong = (int(row[k]) for k in EXTRA)
         require(0<=withdrawn<=min(learned,refuted) and learned+refuted-withdrawn<=20,
                 'invalid constraint counts')
@@ -64,7 +64,7 @@ def summary(rows,reps=REPS):
         peers = {}
         for r in rows:
             validate(r)
-            if int(r['budget'])==180 and r['method'] in ('eligible',*Admission.designs):
+            if int(r['budget'])==180 and r['method'] in ('eligible',*Admission.legacy):
                 key = (r['rep'],r['scope'],r['mode'])
                 require(peers.setdefault(key,r['trace'])==r['trace'],'changed low-budget path')
             yield r
