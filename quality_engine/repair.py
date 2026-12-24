@@ -8,6 +8,19 @@ from tempfile import TemporaryDirectory
 from .contracts import canonical, digest, keys, label, require
 
 
+class CopyChanged(Exception):
+    """The observed verification copy failed its post-call integrity check."""
+
+
+def intact(path, expected):
+    """Missing, replaced and unreadable copies are all integrity failures."""
+    try:
+        return (not path.is_symlink() and path.is_file() and path.stat().st_size<=2_000_000
+                and sha256(path.read_bytes()).hexdigest()==expected)
+    except OSError:
+        return False
+
+
 def boundaries(source, line=None):
     """Suggest single inclusive/exclusive comparison edits. Never execute the text."""
     tree = ast.parse(source)
@@ -73,6 +86,7 @@ def verify(source, candidate, cases, runner, *, budget, source_sha, suite_id):
             root.mkdir()
             target = root/source.name
             target.write_bytes(content)
+            expected = sha256(content).hexdigest()
             rows = []
             for case in fixed:
                 try:
@@ -80,17 +94,17 @@ def verify(source, candidate, cases, runner, *, budget, source_sha, suite_id):
                     fingerprint = digest(actual)
                     status = 'PASS' if fingerprint==digest(case['expect']) else 'FAIL'
                 except Exception as exc:
+                    changed |= isinstance(exc,CopyChanged)
                     status = 'ERROR'
                     fingerprint = digest(type(exc).__name__)
                 rows.append(dict(id=case['id'],role=case['role'],status=status,actual_id=fingerprint))
-                if (target.is_symlink() or not target.is_file() or target.read_bytes()!=content
-                        or digest(cases)!=suite_id):
+                if changed or not intact(target,expected) or digest(cases)!=suite_id:
                     changed = True
                     break
             results.append(rows)
             if changed:
                 break
-    unchanged = source.is_file() and not source.is_symlink() and source.read_bytes()==original
+    unchanged = intact(source,source_sha)
     stable = len(results)==4 and results[:2]==results[2:]
     reproduced = stable and all(x['status']==('FAIL' if x['role']=='trigger' else 'PASS')
                                 for x in results[0])

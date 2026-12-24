@@ -15,7 +15,7 @@ from .experience import select
 from .interactions import blocks, invoke, point
 from .journal import journal, Pause
 from .logic import LogicModel
-from .repair import verify, validate_suite
+from .repair import CopyChanged, intact, verify, validate_suite
 from .sampling import sample
 from .sequential import sequential_screen
 
@@ -203,15 +203,19 @@ def _execute(adapter, spec, designs, log):
                 reason = 'unlinked_candidate'
             else:
                 def runner(path,data):
+                    before = sha256(path.read_bytes()).hexdigest()
                     def actual():
                         try:
-                            value = c.runner(path,data)
+                            value = c.runner(path,deepcopy(data))
                             canonical(value)
-                            return ['ok',value]
+                            outcome = ['ok',value]
                         except Exception:
-                            return ['unavailable',None]
-                    state,y = log.call('verification',dict(source=sha256(path.read_bytes()).hexdigest(),
-                                                           input=data),actual)
+                            outcome = ['unavailable',None]
+                        # A fresh copy on replay cannot reveal a prior mutation.
+                        return outcome if intact(path,before) else ['copy_changed',None]
+                    state,y = log.call('verification',dict(source=before,input=data),actual)
+                    if state=='copy_changed':
+                        raise CopyChanged()
                     if state!='ok':
                         raise ValueError('runner failed')
                     return y

@@ -119,3 +119,43 @@ class EndToEnd(TestCase):
         self.assertNotIn('untrusted detail',str(report))
         with self.assertRaises(ValueError):
             audit(request(budget=10),self.adapter,self.root/'small')
+
+    def test_damaged_copy_persists_after_resume(self):
+        for error in (False,True):
+            calls = []
+            root = self.root/str(error)
+            def damage(path,data):
+                calls.append(1)
+                data.clear()
+                path.write_bytes(b'changed')
+                if error:
+                    raise ValueError('failed')
+                return {}
+            c = replace(self.adapter.candidate,runner=damage)
+            adapter = replace(self.adapter,candidate=c)
+            r = audit(request(),adapter,root,stop_after=43)
+            self.assertEqual(r['next_job']['phase'],'verification')
+            r = audit(request(),adapter,root,resume=True,stop_after=1)
+            self.assertEqual(r['repair']['status'],'HOLD')
+            self.assertFalse(r['repair']['integrity'])
+            self.assertTrue(r['repair']['unchanged'])
+            self.assertEqual(r['costs']['calls'],44)
+            self.assertEqual(audit(request(),adapter,root,resume=True),r)
+            self.assertEqual(len(calls),1)
+
+    def test_corrupt_header_and_missing_plan_no_recall(self):
+        for n in range(3):
+            root = self.root/str(n)
+            audit(request(),self.adapter,root,stop_after=1)
+            if n==2:
+                (root/'plan.json').unlink()
+            else:
+                db = sqlite3.connect(root/'observations.sqlite')
+                with db:
+                    db.execute('UPDATE header SET payload=?',(b'[]' if n==0 else b'{',))
+                db.close()
+            called = []
+            adapter = replace(self.adapter,run=lambda *args:called.append(1))
+            with self.assertRaises(ValueError):
+                audit(request(),adapter,root,resume=True)
+            self.assertFalse(called)

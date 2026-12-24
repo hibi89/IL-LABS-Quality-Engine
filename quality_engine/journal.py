@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 from time import perf_counter_ns, process_time_ns
 
-from .contracts import canonical, digest, require
+from .contracts import canonical, digest, keys, require
 
 
 class Pause(BaseException):
@@ -37,6 +37,7 @@ class Journal:
         self.tip = identity
         state, = db.execute('SELECT payload FROM header WHERE id=1').fetchone()
         head = _decode(state)
+        keys(head,('checksum','identity','pending','count','tip','completed'))
         require(head.pop("checksum")==digest(head),"corrupt journal header")
         require(head['identity']==identity,'plan, version, adapter or oracle changed')
         require(head['pending'] is None,'interrupted call with unknown outcome, start fresh')
@@ -44,6 +45,11 @@ class Journal:
             self.size += len(payload)
             require(self.size<=32_000_000,"oversized journal")
             row = _decode(payload)
+            keys(row,('key','request','response','phase','wall_ns','cpu_ns'))
+            require(type(row['phase']) is str and row['phase'] and
+                    row['key']==digest([row['phase'],row['request']]) and
+                    all(type(row[k]) is int and row[k]>=0 for k in ('wall_ns','cpu_ns')),
+                    'invalid call evidence')
             require(index==len(self.rows)+1 and checksum==digest([self.tip,index,row]),
                     'corrupt call history')
             self.rows.append(row)
@@ -60,6 +66,7 @@ class Journal:
 
     def call(self, phase, request, callback):
         """Callback returns JSON. Re-walk exact paid prefix before invoking new work."""
+        request = _decode(canonical(request))
         key = digest([phase,request])
         if self.index<len(self.rows):
             row = self.rows[self.index]
@@ -140,7 +147,10 @@ def journal(folder, plan, *, resume=False, stop_after=None):
                         db.execute('INSERT INTO header VALUES(1,?)',(canonical(head),))
                     with (root/'plan.json').open('xb') as f:
                         f.write(canonical(plan))
-                require((root/'plan.json').read_bytes()==canonical(plan),'plan mismatch')
+                spec = root/'plan.json'
+                require(not spec.is_symlink() and spec.is_file() and
+                        spec.stat().st_size<=8_000_000 and spec.read_bytes()==canonical(plan),
+                        'plan mismatch')
                 yield Journal(db,identity,plan['budget'],stop_after)
-    except (sqlite3.Error,KeyError,TypeError,Diverged) as exc:
+    except (sqlite3.Error,KeyError,TypeError,RecursionError,Diverged) as exc:
         raise ValueError('invalid, busy or divergent journal') from exc
