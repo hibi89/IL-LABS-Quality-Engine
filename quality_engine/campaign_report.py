@@ -122,6 +122,31 @@ def render(report):
                    f'불일치 {counter}개 · 복원 확인 {recovery}개 · 미실행 {skipped}개</p>'
                    f'<p>최초 실패 순서　{state_text}</p>'
                    '<small>제어된 시계로 실행한 순서입니다. 실제 동시성은 별도 검증이 필요합니다.</small></section>')
+    review = report.get('review')
+    if review:
+        def percent(x):
+            return f'{x:.2%}' if x is not None else '미산정'
+        if review['status']=='ADVISORY':
+            totals = review['counts']
+            drift = review['drift']
+            note = (f"참고 경고 {totals['positive']}건 · 낮은 점수 {totals['negative']}건 · "
+                    f"보류 {totals['held']}건<br>점수 분포 차이　"
+                    f"{'미산정' if drift is None else round(drift,4)}")
+            if review['reasons'].get('distribution_shift'):
+                note += ' · 분포 이동으로 보류'
+            compare = review['comparison']
+            if compare:
+                note += (f"<br>명세 대조 {compare['total']}건 · 대조 불가 {review['unlabeled']}건"
+                         f"<br>판정 내 정밀도 {percent(compare['precision'])} · 재현율 {percent(compare['recall'])}"
+                         f" · 오탐률 {percent(compare['fpr'])} · 미탐률 {percent(compare['fnr'])}"
+                         f"<br>보류 포함 양성 검출률 {percent(compare['overall_recall'])}"
+                         f" · 대조군 보류율 {percent(compare['hold'])}")
+            else:
+                note += '<br>대조 가능한 외부 명세가 없어 정확도를 산정하지 않았습니다.'
+        else:
+            note = '입력 중복 또는 이력 겹침으로 참고 점수 산출을 보류했습니다.'
+        detail += ('<section><h2>점수와 명세 대조</h2><p>'+note+'</p>'
+                   '<small>탐색에서 관측한 입력 기준입니다. 점수는 원본 판정이나 수정 검증을 바꾸지 않습니다.</small></section>')
     note = reasons.get(report.get('reason'),explanation[state])
     baseline = report.get('baseline',[])
     if state!='PAUSED' and baseline and report.get('reason')!='baseline_unavailable':

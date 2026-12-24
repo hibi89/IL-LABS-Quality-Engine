@@ -1,0 +1,98 @@
+"""Optional score review of completed input observations. Does not drive the search."""
+from collections import Counter
+from copy import deepcopy
+from dataclasses import dataclass
+
+from .calibration import fit,metrics
+from .contracts import digest,label,number,require
+from .risk import Gate,calibrate_gate,triage
+
+
+@dataclass(frozen=True)
+class Review:
+    """Use from_history to fit once. The score function must be pure and local."""
+    version: str
+    measure: object
+    learner: dict
+    gate: Gate
+
+
+def from_history(version,measure,training,controls,*,bins=5,minimum=10):
+    """Training and control rows are externally labeled, unseen by the target planner."""
+    model = fit(training,bins=bins,minimum=minimum)
+    result = Review(version,measure,model,calibrate_gate(model,controls))
+    describe(result)
+    return result
+
+
+def input_id(index,data):
+    """Stable input ID across revisions. Use the same index convention in old labels."""
+    return digest([index,data])
+
+
+def describe(study):
+    if study is None:
+        return None
+    require(isinstance(study,Review) and callable(study.measure),'invalid score review')
+    gate = study.gate
+    require(isinstance(gate,Gate) and gate.conditional and gate.learner==digest(study.learner),
+            'inconsistent controls or learner')
+    return dict(version=label(study.version),model=gate.learner,controls=gate.source,
+                negatives=gate.negatives,rank=gate.rank,cutoff=gate.cutoff,
+                control_ids=digest(sorted(gate.heldout_ids)))
+
+
+def review(study,spec,observations):
+    """Use only recorded outputs. Never request additional target observations."""
+    if study is None:
+        return None
+    require(describe(study)==spec,'changed score review')
+    items = []
+    unavailable = Counter()
+    seen = set()
+    for i,_,_,x,status,y,_ in observations:
+        ident = input_id(i,x)
+        if ident in seen:
+            return dict(status='HOLD',reason='duplicate_input')
+        seen.add(ident)
+        score = None
+        if status=='ok':
+            try:
+                value = study.measure(deepcopy(y))
+                if value is None:
+                    unavailable['missing_score'] += 1
+                else:
+                    score = number(value,0,1)
+            except Exception:
+                unavailable['invalid_score'] += 1
+        else:
+            unavailable['unavailable_output'] += 1
+        items.append(dict(id=ident,score=score))
+    if not items:
+        return dict(status='HOLD',reason='no_observations')
+    known = set(study.learner['ids'])|study.gate.heldout_ids
+    if any(digest(key) in known for key in seen):
+        return dict(status='HOLD',reason='overlapping_samples')
+    result = triage(study.learner,study.gate,items)
+    require(describe(study)==spec,'review changed while scoring')
+    estimates = result['guarded']
+    counts = Counter({k:0 for k in ('positive','negative','held')})
+    for item in estimates:
+        value = item['decision']
+        counts['held' if value is None else 'positive' if value else 'negative'] += 1
+    return dict(status='ADVISORY',spec=spec,total=len(items),counts=dict(counts),
+                reasons=dict(Counter(r['reason'] for r in estimates)),
+                unavailable=dict(unavailable),drift=result['drift'],estimates=estimates)
+
+
+def compare(report,cases):
+    """External adapter verdicts are a separate comparison, never fitted labels."""
+    if report is None or report['status']!='ADVISORY':
+        return
+    labels,estimates = [],[]
+    for row,record in zip(cases,report['estimates'],strict=True):
+        if row['verdict'] in ('PASS','FAIL'):
+            labels.append(row['verdict']=='FAIL')
+            estimates.append(record)
+    report['comparison'] = metrics(labels,estimates) if labels else None
+    report['unlabeled'] = len(cases)-len(labels)

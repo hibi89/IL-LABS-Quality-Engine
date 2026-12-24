@@ -41,6 +41,9 @@ def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
+    if name=='review-study':
+        from .review_fixture import example
+        return example(seed,policy,budget)
     if name=='rule-pair':
         spec = request(seed,policy,budget) | dict(adapter=name,run_id='rules-demo',
             count=1,rows=[dict.fromkeys('abcd',False)],screen=16)

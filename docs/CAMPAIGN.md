@@ -144,3 +144,25 @@ cyclic15는 5~11개의 이진 축에서 12개 입력으로 모든 세 축 값의
 neighbor15는 hull15로 시작한다. 블록당 탐색 예산이 12회 이상이고 최소 두 블록에서 예외가 관측되면 미발견 블록을 적어도 8회씩 본 뒤 첫 두 오류점에서 한 비트씩 다른 입력을 모두 확인한다. 이전의 동일 관측은 재사용하고 다른 확인은 screen에서 지불한다. 더 넓은 실패·거절·다중 신호가 관측되면 집중 배분을 취소한다. 이웃 대조를 통과하면 아직 발견하지 못한 블록에 일시적으로 집중한다. 보고서의 decision.probes, reused, switched_at은 각각 추가 호출, 재사용, 탐색 중 배분 전환 시점이다.
 
 한 비트 이웃이 모두 정상이어도 멀리 떨어진 다른 실패가 존재할 수 있다. 이 방식은 임의의 오류 분포를 보장하지 않는다. 6축처럼 전체 이진 마스크 수가 비교적 작고 여러 블록에 개별 오류가 예상될 때 기존 7 및 hull15와 비교한다. 비용과 반례는 [실험 원장](../EXPERIMENT_REGISTRY.md)에서 QE15-009를 확인한다.
+
+## 점수 보정은 명세 대조와 구분한다
+
+    python -m quality_engine campaign --request examples/review.json --out runs/review
+    python -m quality_engine verify-run runs/review
+
+사전에 수집한 두 집합으로 점수를 보정한다. 첫 집합은 점수와 실제 라벨의 관계를 학습하고 둘째 집합의 명시적 정상 사례로 추가 경고를 제한한다. 실행한 입력은 양쪽과 겹치면 안 된다. 적용하는 분야와 측정 단위, 표본 독립성, 이력의 식별자 규칙은 호출자가 확인한다.
+
+    from quality_engine.advisory import from_history, input_id
+    from quality_engine.campaign import Adapter
+
+    def measure(output):
+        return output.get("risk")
+
+    study = from_history("sensor1", measure, training, controls, bins=5, minimum=20)
+    adapter = Adapter("local", "v1", "rule1", run, oracle, review=study)
+
+training과 controls는 id, score, label의 목록이다. label은 결함 여부를 뜻하는 불리언이다. 0~1 사이의 점수가 클수록 위험하다고 가정한다. 다른 이력에서도 행 번호와 입력을 식별하는 input_id(index, row)를 동일한 방식으로 써야 중복을 감지할 수 있다. 고객명, 원문이나 비밀을 ID로 넣지 않는다. 이 지문은 익명화 수단이 아니다. 이력 분리는 모델이 자동으로 확인할 수 있는 ID 중복보다 강한 조건이다.
+
+점수 함수에는 관측 출력의 사본만 들어간다. 별도의 제품 호출과 외부 부작용이 없는 결정적인 함수여야 한다. 일치하는 판본의 재생에서도 다시 계산된다. 입력 탐색과 수치 개입이 끝난 뒤 외부 명세를 채점하기 전에 계산하고 점수로 판정·탐색·재현 대상을 변경하지 않는다. report.json의 review.estimates 순서는 cases의 입력 관측 순서다. 시간 시나리오 및 초기 학습·재현용 호출은 포함하지 않는다. comparison은 명세로 판정한 PASS·FAIL만 대조한다. 그 밖의 입력은 unlabeled다. 보류와 누락은 제외된 분모를 확인한다.
+
+분포 차이는 점수 구간 질량의 총변동 거리다. 0.25 초과 또는 표본 부족 등으로 보류될 수 있다. 라벨 관계가 뒤집혀도 점수 분포는 같을 수 있다. 합성 예제의 결과는 실제 일반화나 독립 수용을 나타내지 않는다. 자세한 가정은 [점수 대조 기준](RISK.md)에서 확인한다.

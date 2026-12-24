@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "review-study",
+    "seed": 812,
+    "policy": "hull15",
+    "budget": 88
+  },
+  "checksum": "4487537b9d9b32b89a40ea958e7fa102da5404d5c7eeb7ea9b3c588f3e6c0600"
+}

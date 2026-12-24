@@ -13,7 +13,7 @@ from .contracts import canonical, digest, keys, label, require
 from .dependencies import analyze, candidate_impact
 from .experience import select
 from .interactions import blocks, invoke, point
-from . import intervention, timeline
+from . import advisory,intervention,timeline
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
@@ -76,6 +76,7 @@ class Adapter:
     cross_check: bool = False
     workflow: timeline.Timeline | None = None
     reproduce_limit: int = 1
+    review: advisory.Review | None = None
 
 
 def engine_id():
@@ -139,7 +140,8 @@ def plan(request, adapter):
                 design=[dict(index=b['index'],axes=list(b['changes'].items())) for b in designs],
                 budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
                 cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
-                profiles=digest(adapter.profiles),memory=digest(adapter.records))
+                profiles=digest(adapter.profiles),memory=digest(adapter.records),
+                review=advisory.describe(adapter.review))
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
 
@@ -319,6 +321,7 @@ def _execute(adapter, spec, designs, log):
                 observations.append((i,None,None,x,s,y,signals))
     # The evaluator is deliberately downstream of the last planner decision.
     sequences = timeline.exercise(adapter.workflow,spec,log) if spec['timeline'] else None
+    review = advisory.review(adapter.review,spec['review'],observations)
     cases = []
     failures = {}
     possible = candidate = None
@@ -340,6 +343,7 @@ def _execute(adapter, spec, designs, log):
                     failures[code] = _Finding(verdict,i,x,s,flags,linked,digest(y),code)
         elif verdict=='CANDIDATE' and (possible is None or linked and not possible.witnesses):
             possible = _Finding(verdict,i,x,s,flags,linked,digest(y),None)
+    advisory.compare(review,cases)
     minimum = proof = None
     reason = 'budget'
     if sequences:
@@ -389,7 +393,7 @@ def _execute(adapter, spec, designs, log):
     status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
     return dict(status=status,reason=reason,cases=cases,counts=counts,screened=screened,intervention=numeric,
                 baseline=baseline,minimum=minimum,additional_minima=attempts[1:],rule_coverage=coverage,
-                repair=proof,allocation=result['allocation'],
+                repair=proof,allocation=result['allocation'],review=review,
                 timeline=sequences,
                 decision=result.get('decision'),per_block=result['per_block'],
                 not_run=len(designs)*(1<<req['dimension'])-screened)
