@@ -133,3 +133,8 @@ if __name__=='__main__':
     directory = ROOT/'QE19-003'
     measurements = list(table(directory/'pairs.csv'))
     print('QE19-003',len(measurements),match(directory/'summary.csv',repairs(measurements)))
+
+    from .contrast import summary as contrast_summary
+    directory = ROOT/'QE15-010'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE15-010',len(measurements),match(directory/'summary.csv',contrast_summary(measurements)))
