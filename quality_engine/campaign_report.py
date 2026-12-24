@@ -62,6 +62,17 @@ def render(report):
                'unstable_trace':'같은 순서로 다시 실행한 결과가 달라졌습니다.',
                'failed_control':'대조 입력도 실패해 변경 원인을 좁힐 수 없습니다.',
                'unlinked_candidate':'발견한 실패와 수정 검증 사례가 연결되지 않았습니다.'}
+    change = proof.get('impact') or {}
+    impact_note = ''
+    if change:
+        targets = ', '.join(change.get('modified',[])+change.get('added',[])+change.get('removed',[]))
+        previous = ', '.join(change.get('previous',{}).get('affected',[]))
+        current = ', '.join(change.get('current',{}).get('affected',[]))
+        impact_note = (f'<section><h2>변경 영향 추정</h2><p>상태　{safe(change["status"])}<br>'
+                       f'바뀐 함수　{safe(targets or "미확인")}<br>'
+                       f'기존 영향 범위　{safe(previous or "미확인")}<br>'
+                       f'수정판 정적 추정　{safe(current or "미확인")}</p>'
+                       '<small>이전 관측이 수정판에서도 유지된다고 가정하지 않습니다.</small></section>')
     numeric = report.get('intervention')
     detail = ''
     if numeric:
@@ -122,7 +133,7 @@ summary{{cursor:pointer;font-weight:700;padding:10px 0}}code{{color:var(--soft);
 <p>재현 항목　{safe(changes)}<br>확인 범위　{scope}<br>
 사본 검증　{proof_status}</p>{highlights}
 <small>불일치 수는 관측 건수입니다. 같은 결함에서 여러 입력이 실패할 수 있습니다.</small></section>
-{detail}<section><h2>호출 내역</h2><ul>{phases}</ul>
+{impact_note}{detail}<section><h2>호출 내역</h2><ul>{phases}</ul>
 <p>어댑터 실행 {costs['callback_ns']/1e6:.2f} ms · 남은 호출 {costs['remaining']}회</p>
 <details open><summary>탐색 관측 {len(report.get('cases',[]))}건</summary>
 <table><thead><tr><th>블록</th><th>마스크</th><th>응답</th><th>판정</th></tr></thead><tbody>{cases}</tbody></table></details></section>

@@ -165,3 +165,76 @@ def impact(graph, changed):
                 pending.append(node)
     return dict(affected=sorted(reached),status=graph['status'],
                 unresolved=len(graph['unknown']),cycles=[c for c in graph['cycles'] if reached.intersection(c)])
+
+class _Skeleton(ast.NodeTransformer):
+    """Remove function bodies for module/class binding comparisons."""
+    def visit_FunctionDef(self,node):
+        return None
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+
+def _definitions(sources):
+    definitions,environment,ambiguous = {},{},set()
+    def visit(scope,body):
+        for node in body:
+            if not isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
+                continue
+            key = scope+'.'+node.name
+            if not isinstance(node,ast.ClassDef):
+                if key in definitions:
+                    ambiguous.add(key)
+                if node.decorator_list:
+                    ambiguous.add(key)
+                definitions[key] = digest(ast.dump(node,include_attributes=False))
+            visit(key,node.body)
+    for module,source in sources.items():
+        tree = ast.parse(source)
+        visit(module,tree.body)
+        environment[module] = digest(ast.dump(_Skeleton().visit(tree),include_attributes=False))
+    return definitions,environment,ambiguous
+
+
+def changes(before,after, *, previous=(), current=()):
+    """Report two-sided impact. Never project empirical edges into a new build."""
+    old = analyze(before,previous)
+    new = analyze(after,current)
+    base = dict(before=old['source_id'],after=new['source_id'])
+    if any(row[2]=='parse' for row in old['unknown']+new['unknown']):
+        return dict(**base,status='UNASSESSED',reason='parse')
+    try:
+        a,scope_a,uncertain_a = _definitions(before)
+        b,scope_b,uncertain_b = _definitions(after)
+    except (ValueError,RecursionError,SyntaxError):
+        return dict(**base,status='UNASSESSED',reason='parse')
+    changed = sorted(k for k in a.keys()&b.keys() if a[k]!=b[k])
+    removed,added = sorted(a.keys()-b.keys()),sorted(b.keys()-a.keys())
+    context = sorted(m for m in scope_a.keys()|scope_b.keys() if scope_a.get(m)!=scope_b.get(m))
+    ambiguous = sorted(uncertain_a|uncertain_b)
+    def side(graph,names):
+        if not names:
+            return dict(affected=[],status=graph['status'],unresolved=len(graph['unknown']),cycles=[])
+        return impact(graph,names)
+    prior = side(old,changed+removed)
+    proposed = side(new,changed+added)
+    partial = context or ambiguous or old['status']=='PARTIAL' or new['status']=='PARTIAL'
+    return dict(**base,status='PARTIAL' if partial else 'STATIC_CANDIDATE',
+                modified=changed,removed=removed,added=added,module_changes=context,
+                ambiguous=ambiguous,previous=prior,current=proposed,
+                observed_after=any(k!='static' for _,_,k in new['edges']))
+
+
+def candidate_impact(sources,previous,source_sha,candidate):
+    """Only an exact, unique UTF-8 match can bind source text to a file candidate."""
+    from hashlib import sha256
+    if not sources:
+        return dict(status='UNASSESSED',reason='source_unavailable')
+    matches = [k for k,v in sources.items() if sha256(v.encode('utf8')).hexdigest()==source_sha]
+    if len(matches)!=1:
+        return dict(status='UNASSESSED',reason='ambiguous_source')
+    try:
+        code = candidate.decode('utf8')
+    except UnicodeDecodeError:
+        return dict(status='UNASSESSED',reason='unsupported_encoding')
+    if len(code)>1_000_000:
+        return dict(status='UNASSESSED',reason='size')
+    return changes(sources,{**sources,matches[0]:code},previous=previous)

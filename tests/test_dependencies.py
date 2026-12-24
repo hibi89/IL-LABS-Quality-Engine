@@ -41,3 +41,42 @@ def separate(): return 42
             analyze(self.sources,[dict(function='x',reads=[],writes=[])])
         with self.assertRaises(ValueError):
             impact(analyze(self.sources),['missing'])
+
+    def test_both_revisions(self):
+        from quality_engine.dependencies import changes
+        old = {'f':'def cost(x): return x+1\ndef use(x): return cost(x)\ndef old(): pass'}
+        new = {'f':'def cost(x): return x+2\ndef use(x): return cost(x)\nasync def fresh(): pass'}
+        event = dict(function='f.use',reads=['input:units'],writes=['output:price'])
+        r = changes(old,new,previous=[event])
+        self.assertEqual(r['modified'],['f.cost'])
+        self.assertEqual(r['added'],['f.fresh'])
+        self.assertEqual(r['removed'],['f.old'])
+        self.assertEqual(r['previous']['affected'],['f.cost','f.old','f.use','output:price'])
+        self.assertEqual(r['current']['affected'],['f.cost','f.fresh','f.use'])
+        self.assertFalse(r['observed_after'])
+        after = changes(old,new,current=[event])
+        self.assertIn('output:price',after['current']['affected'])
+        self.assertTrue(after['observed_after'])
+        self.assertFalse(changes(old,{'f':old['f']+' # comment'})['modified'])
+
+    def test_nested_and_incomplete(self):
+        from quality_engine.dependencies import changes
+        old = {'m':'class View:\n def f(self):\n  def inner(): return 1\n  return inner()'}
+        new = {'m':'a=1\n'+old['m'].replace('return 1','return 2')}
+        r = changes(old,new)
+        self.assertEqual(r['modified'],['m.View.f','m.View.f.inner'])
+        self.assertEqual(r['status'],'PARTIAL')
+        self.assertEqual(r['module_changes'],['m'])
+        self.assertEqual(changes(old,{'m':'def f('})['status'],'UNASSESSED')
+        duplicate = {'m':'def fee(): pass\ndef fee(): pass'}
+        self.assertEqual(changes(duplicate,duplicate)['ambiguous'],['m.fee'])
+
+    def test_unbound_candidate_and_scope(self):
+        from hashlib import sha256
+        from quality_engine.dependencies import candidate_impact
+        source = 'def fee(): return 1'
+        key = sha256(source.encode()).hexdigest()
+        for modules in ({},{'a':source,'b':source},{'m':'pass'}):
+            self.assertEqual(candidate_impact(modules,[],key,b'pass')['status'],'UNASSESSED')
+        self.assertEqual(candidate_impact({'m':source},[],key,b'\xff')['status'],'UNASSESSED')
+        self.assertEqual(candidate_impact({'m':source},[],key,b'pass')['removed'],['m.fee'])

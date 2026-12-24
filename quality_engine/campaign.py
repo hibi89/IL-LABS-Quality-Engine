@@ -10,7 +10,7 @@ from .adaptive import schedule, signature
 from .allocation import allocate
 from .causes import reduce_case
 from .contracts import canonical, digest, keys, label, require
-from .dependencies import analyze
+from .dependencies import analyze, candidate_impact
 from .experience import select
 from .interactions import blocks, invoke, point
 from . import intervention, timeline
@@ -95,6 +95,8 @@ def plan(request, adapter):
     require(len(rows)+request['screen']+maximum+reserve+3<=request['budget']<=8192,
             'reserve training, screening, reproduction and verification')
     graph = analyze(adapter.sources,adapter.provenance) if adapter.sources else None
+    if repair:
+        repair['impact'] = candidate_impact(adapter.sources,adapter.provenance,c.source_sha,c.change)
     history = None
     if request['policy']=='transfer18':
         history = select(adapter.records,adapter.family,adapter.generation,designs)
@@ -268,6 +270,7 @@ def _execute(adapter, spec, designs, log):
                     return y
                 proof = verify(c.path,c.change,c.cases,runner,budget=spec['reserve'],
                                source_sha=c.source_sha,suite_id=c.suite_id)
+                proof['impact'] = spec['repair']['impact']
     if any(x[4]=='unstable' for x in observations):
         reason = 'unstable'
     if sequences and sequences['stop']:
