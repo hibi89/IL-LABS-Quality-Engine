@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "timeline-fixed",
+    "seed": 812,
+    "budget": 100,
+    "policy": "legacy7"
+  },
+  "checksum": "ce02586cdcf3b6c1fdd341724c917665e6988c10f62343891c463a2c9bc3fc45"
+}

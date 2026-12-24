@@ -41,6 +41,9 @@ def registered(name,seed=812,policy='legacy7',budget=64):
     """Fixed local fixture registry. Requests are data only."""
     if name=='local-quota':
         return request(seed,policy,budget),fixture()
+    if name in ('timeline-stale','timeline-fixed'):
+        from .timeline_fixture import example
+        return example(name,seed,policy,budget)
     require(name in ('integer-study','integer-checked'),'unknown local example')
     spec = request(seed,policy,budget) | dict(adapter=name,run_id='numeric-demo',dimension=2,
             count=1,rows=[dict(units=10,extra=False)],screen=4)

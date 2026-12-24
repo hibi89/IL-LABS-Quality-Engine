@@ -13,7 +13,7 @@ from .contracts import canonical, digest, keys, label, require
 from .dependencies import analyze
 from .experience import select
 from .interactions import blocks, invoke, point
-from . import intervention
+from . import intervention, timeline
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
@@ -49,6 +49,7 @@ class Adapter:
     generation: int = 0
     numeric_axes: int = 0
     cross_check: bool = False
+    workflow: timeline.Timeline | None = None
 
 
 def engine_id():
@@ -89,7 +90,8 @@ def plan(request, adapter):
             'cross-check requires numeric interventions')
     probes = intervention.design(rows,adapter.numeric_axes)
     require(len(probes)==adapter.numeric_axes,'insufficient controlled integer inputs')
-    maximum = len(probes)*len(intervention.OFFSETS)
+    order = timeline.describe(adapter.workflow)
+    maximum = len(probes)*len(intervention.OFFSETS)+(order['reserve'] if order else 0)
     require(len(rows)+request['screen']+maximum+reserve+3<=request['budget']<=8192,
             'reserve training, screening, reproduction and verification')
     graph = analyze(adapter.sources,adapter.provenance) if adapter.sources else None
@@ -103,7 +105,7 @@ def plan(request, adapter):
                 adapter=adapter.version,oracle=adapter.oracle_version,graph=graph,
                 design=[dict(index=b['index'],axes=list(b['changes'].items())) for b in designs],
                 budget=request['budget'],reserve=reserve,repair=repair,transfer=history,probes=probes,
-                cross_check=adapter.cross_check,
+                cross_check=adapter.cross_check,timeline=order,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records))
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
@@ -116,7 +118,8 @@ def _policy(observe, designs, spec, adapter):
     if p=='legacy7':
         return schedule(observe,n,d,limit,seed)
     if p=='sequential10':
-        return sequential_screen(observe,designs,d,limit,seed,adapter.profiles)
+        return sequential_screen(observe,designs,d,limit,seed,adapter.profiles,
+                                 compare=lambda j,m:observe(j,m,comparison=True))
     if p in ('window11','transfer18'):
         return allocate(observe,n,d,limit,seed,bias=(spec['transfer'] or {}).get('bias'))
     return sample(observe,n,d,limit,seed,diversity=p in ('diverse15','hull15'),hull=p=='hull15')
@@ -154,11 +157,11 @@ def _execute(adapter, spec, designs, log):
     model = LogicModel(list({canonical(y):y for s,y in base}.values()))
     prior = [set(model.inspect(y)['alerts']) for s,y in base]
     observations = []
-    def observe(j,m):
+    def observe(j,m,comparison=False):
         b = designs[j]
         i = b['index']
         x = point(rows[i],b['changes'],m)
-        s,y = run(i,x,'stability' if m==0 else 'search')
+        s,y = run(i,x,'comparison' if comparison else 'stability' if m==0 else 'search')
         if m==0 and (s!='ok' or canonical(y)!=canonical(base[i][1])):
             s = 'unstable'
         flags = (sorted(set(model.inspect(y)['alerts'])-prior[i]) if s=='ok'
@@ -166,13 +169,6 @@ def _execute(adapter, spec, designs, log):
         observations.append((i,j,m,x,s,y,flags))
         return s,flags,signature(y)
     result = _policy(observe,designs,spec,adapter)
-    pilot = result.get('decision',{}).get('pilot_calls',0)
-    if pilot:
-        # The pilot is a strict unique prefix already paid for by observe().
-        for _,_,m,*_ in observations[:pilot]:
-            phase = 'stability' if m==0 else 'search'
-            log.phases[phase] -= 1
-            log.phases['comparison'] += 1
     screened = len(observations)
     numeric = None
     witnesses,uncertain = {},{}
@@ -190,6 +186,7 @@ def _execute(adapter, spec, designs, log):
                            else [] if s=='rejected' else [s])
                 observations.append((i,None,None,x,s,y,signals))
     # The evaluator is deliberately downstream of the last planner decision.
+    sequences = timeline.exercise(adapter.workflow,spec,log) if spec['timeline'] else None
     cases = []
     target = None
     for i,j,m,x,s,y,flags in observations:
@@ -209,7 +206,17 @@ def _execute(adapter, spec, designs, log):
             target = priority,verdict,i,x,s,flags,linked
     minimum = proof = None
     reason = 'budget'
-    if target is not None and not any(x[4]=='unstable' for x in observations):
+    if sequences:
+        for j,item in enumerate(sequences['results']):
+            if item['status']=='NOT_RUN':
+                continue
+            cases.append(dict(index=j,block=None,mask=None,scenario=item['name'],
+                              status='restored' if item['restored'] else 'restore_failed',
+                              verdict=item['status'],signals=[],held_signals=[],
+                              input_id=digest(spec['timeline']['schedule'][j]),
+                              observation_id=item['evidence']))
+    if target is not None and not any(x[4]=='unstable' for x in observations) and not (
+            sequences and sequences['stop']):
         _,expected,i,x,status,flags,linked = target
         def check(row):
             s,y = run(i,row,'reproduction')
@@ -258,11 +265,14 @@ def _execute(adapter, spec, designs, log):
                                source_sha=c.source_sha,suite_id=c.suite_id)
     if any(x[4]=='unstable' for x in observations):
         reason = 'unstable'
+    if sequences and sequences['stop']:
+        reason = sequences['stop']
     baseline = [_judge(adapter,i,rows[i],s,y) for i,(s,y) in enumerate(base)]
     counts = dict(Counter(row['verdict'] for row in cases))
     status = 'HOLD' if any(x!='PASS' for x in baseline) or set(counts)-{'PASS'} else 'OBSERVED_PASS'
     return dict(status=status,reason=reason,cases=cases,counts=counts,screened=screened,intervention=numeric,
                 baseline=baseline,minimum=minimum,repair=proof,allocation=result['allocation'],
+                timeline=sequences,
                 decision=result.get('decision'),per_block=result['per_block'],
                 not_run=len(designs)*(1<<req['dimension'])-screened)
 
@@ -277,8 +287,10 @@ def audit(request, adapter, folder, *, resume=False, stop_after=None, expected_t
         try:
             result = _execute(adapter,spec,designs,log)
         except Pause as paused:
-            phase, next_input = paused.args
+            phase, next_input, units = paused.args
             next_job = dict(phase=phase,index=log.index+1,request=next_input)
+            if units>1:
+                next_job['units'] = units
             return dict(**common,status='PAUSED',reason='call_boundary',costs=log.costs(),
                         evidence_id=log.tip,next_job=next_job)
         result.update(common,costs=log.costs(),evidence_id=log.tip)

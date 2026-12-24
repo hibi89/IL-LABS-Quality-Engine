@@ -29,6 +29,7 @@ class Journal:
         self.limit = limit
         self.stop_after = stop_after
         self.index = 0
+        self.cursor = 0
         self.new = 0
         self.rows = []
         self.size = 0
@@ -45,17 +46,19 @@ class Journal:
             self.size += len(payload)
             require(self.size<=32_000_000,"oversized journal")
             row = _decode(payload)
-            keys(row,('key','request','response','phase','wall_ns','cpu_ns'))
+            keys(row,('key','request','response','phase','units','wall_ns','cpu_ns'))
             require(type(row['phase']) is str and row['phase'] and
-                    row['key']==digest([row['phase'],row['request']]) and
+                    type(row['units']) is int and 1<=row['units']<=limit and
+                    row['key']==digest([row['phase'],row['request'],row['units']]) and
                     all(type(row[k]) is int and row[k]>=0 for k in ('wall_ns','cpu_ns')),
                     'invalid call evidence')
             require(index==len(self.rows)+1 and checksum==digest([self.tip,index,row]),
                     'corrupt call history')
             self.rows.append(row)
-            self.phases[row['phase']] += 1
+            self.phases[row['phase']] += row['units']
             self.tip = checksum
-        require(head['count']==len(self.rows)<=limit and head['tip']==self.tip,'incomplete journal')
+        require(type(head['count']) is int and head['count']==len(self.rows) and
+                sum(self.phases.values())<=limit and head['tip']==self.tip,'incomplete journal')
         self.completed = head['completed']
 
     def _header(self, pending=None, completed=None):
@@ -64,43 +67,47 @@ class Journal:
         head['checksum'] = digest(head)
         self.db.execute('UPDATE header SET payload=? WHERE id=1',(canonical(head),))
 
-    def call(self, phase, request, callback):
+    def call(self, phase, request, callback, *, units=1):
         """Callback returns JSON. Re-walk exact paid prefix before invoking new work."""
         request = _decode(canonical(request))
-        key = digest([phase,request])
-        if self.index<len(self.rows):
-            row = self.rows[self.index]
+        require(type(units) is int and 1<=units<=self.limit,'invalid observation cost')
+        key = digest([phase,request,units])
+        if self.cursor<len(self.rows):
+            row = self.rows[self.cursor]
             if row['phase']!=phase or row['key']!=key:
                 raise Diverged('call sequence changed')
-            self.index += 1
+            self.index += units
+            self.cursor += 1
             return _decode(canonical(row['response']))
-        if self.completed or self.index>=self.limit:
+        if self.completed or self.index+units>self.limit:
             raise Diverged('unexpected call or budget exceeded')
-        if self.stop_after is not None and self.new>=self.stop_after:
-            raise Pause(phase,request)
+        if self.stop_after is not None and self.new+units>self.stop_after:
+            raise Pause(phase,request,units)
         with self.db:
             self._header(pending=key)
         start,cpu = perf_counter_ns(),process_time_ns()
         response = callback()
-        row = dict(phase=phase,key=key,request=request,response=response,
+        row = dict(phase=phase,key=key,request=request,response=response,units=units,
                    wall_ns=perf_counter_ns()-start,cpu_ns=process_time_ns()-cpu)
         payload = canonical(row)
         self.size += len(payload)
         if len(payload)>1_000_000 or self.size>32_000_000:
             raise Diverged('oversized callback result')
         stored = _decode(payload)
-        self.index += 1
-        self.new += 1
+        self.index += units
+        self.new += units
+        self.cursor += 1
         self.rows.append(stored)
-        self.phases[phase] += 1
-        self.tip = digest([self.tip,self.index,stored])
+        self.phases[phase] += units
+        self.tip = digest([self.tip,self.cursor,stored])
         with self.db:
-            self.db.execute('INSERT INTO calls VALUES(?,?,?)',(self.index,payload,self.tip))
+            self.db.execute('INSERT INTO calls VALUES(?,?,?)',(self.cursor,payload,self.tip))
             self._header()
         return _decode(canonical(stored['response']))
 
     def finish(self, result):
-        require(self.index==len(self.rows),'unconsumed prior observations')
+        require(self.cursor==len(self.rows) and self.index==sum(self.phases.values()),
+                'unconsumed prior observations')
         marker = digest([self.tip,result])
         if self.completed:
             require(self.completed==marker,'result changed on replay')
@@ -110,8 +117,9 @@ class Journal:
         return marker
 
     def costs(self):
-        return dict(calls=len(self.rows),phases=dict(self.phases),budget=self.limit,
-                    remaining=self.limit-len(self.rows),
+        paid = sum(self.phases.values())
+        return dict(calls=paid,phases=dict(self.phases),budget=self.limit,
+                    remaining=self.limit-paid,
                     callback_ns=sum(x['wall_ns'] for x in self.rows),
                     callback_cpu_ns=sum(x['cpu_ns'] for x in self.rows))
 

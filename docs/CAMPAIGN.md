@@ -85,3 +85,15 @@ while ($LASTEXITCODE -eq 3) {
 직접 작성한 Adapter에 numeric_axes=1을 지정하면 정렬된 열 순서로 제한 내의 정수 필드별 첫 기준 행을 사용한다. 1~16개 축, 절댓값 10의 15제곱 이하, 축당 최대 18회와 재현 3회 이상을 남긴다. 출력은 기준 관측의 수치 필드 최대 8개를 사용하며 초과 수를 표시한다. 미지원인 경우 적합한 축이 부족하면 실행 전 거부한다. 기본 0은 비활성이다. 개입에서 새로 지불한 관측은 cases.csv의 block과 mask가 비어 있다. not_run은 원래 이진 탐색 설계의 미실행 조합 수다. 각 단계와 반례 및 확인하지 못한 규칙은 report.json의 intervention에서 본다. 같은 모양의 정상적 요금 변화도 경고를 만들 수 있으므로 후보를 확정 결함으로 합산하지 않는다.
 
 선택 옵션 cross_check=True는 numeric_axes와 같이 쓴다. 같은 18개 관측에서 세 구간 역할을 순환한다. 비율·상수·보존·평행 이동에 대해 양쪽 대조가 있는 한 지점만 우선 후보로 두고 끝점·연속 이탈의 신호는 held_signals에 남긴다. intervention.panels의 각 출력에 있는 corroboration.score는 0, 0.5, 1 또는 null인 순위용 값이다. 확률이나 업무상 결함 보증으로 해석하지 않는다. 일반 경고와 명세 판정은 별도로 유지한다. 수치 단발 예외와 진짜 오류를 구분하려면 업무 명세가 필요하다.
+
+## 순서, 재시도와 복원
+
+    python -m quality_engine campaign --request examples/timeline.json --out runs/time --stop-after 6
+    python -m quality_engine campaign --out runs/time --resume
+    python -m quality_engine campaign --request examples/fixed.json --out runs/fixed
+
+기준 및 조합 5회 다음 묶음은 2회가 필요하다. 남은 정지 한도가 1이면 묶음 앞에서 PAUSED가 된다. 중단 결과의 next_job.units가 없으면 1이다. 해당 수보다 작은 --stop-after를 반복하면 진전할 수 없다. 한도 없이 재개하거나 다음 묶음 비용 이상을 준다. 완료한 묶음은 다시 호출하지 않는다.
+
+Python에서는 Adapter.workflow에 quality_engine.timeline.Timeline을 전달한다. revision, 어댑터와 오라클 버전, 초기 상태와 순서 목록, 사건별 가상 시각을 고정한다. 명세 판별자는 주어진 실패 하나를 확인하며 의미 없는 부분 순서에는 None을 반환한다. 원인 축소는 최초 명세 불일치의 10단계 이하 순서에서 비어 있지 않은 부분수열만 길이 순으로 시험한다. 불확실한 더 짧은 후보가 있으면 최소성은 unknown이다. 묶음 도중 종료되거나 콜백 결과가 불명확하면 재개는 중지되고 원상 복구 확인 후 새 실행 폴더가 필요하다.
+
+이벤트 적용 하나가 1회다. 필요한 예산은 전체 동작 수, 최장 순서 1번의 재현, 별도 reduction 상한, 원래 조합과 재현·사본 검증 예산의 합이다. 상태 생성, snapshot, restore와 명세 판정은 계측된 시간에 포함되며 별도 유료 동작을 수행해서는 안 된다. 초기 상태로 되돌릴 수 없으면 추가 제품 호출을 멈춘다. 상태 시험의 각 순서는 1개 판정으로 집계하고 비용은 동작 수대로 합산한다. cases.csv에서 block과 mask가 비어 있고 status가 restored 또는 restore_failed인 행은 index로 report.json의 timeline.results에서 순서명과 대조한다. 실제 운영 네트워크·외부 자원을 다루거나 물리 스레드 경쟁을 증명하지 않는다.

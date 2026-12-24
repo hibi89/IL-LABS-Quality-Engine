@@ -46,7 +46,7 @@ def decide(wins, losses, ties, remaining, cost, rule='value'):
 
 
 def sequential_screen(observe, designs, d, budget, seed, products, *,
-                      rule='value', spread=True, early=True):
+                      rule='value', spread=True, early=True, compare=None):
     n = len(designs)
     if (type(d) is not int or not 2 <= d <= 8 or not 1 <= n <= 500
             or any(len(b['changes']) != d for b in designs) or rule not in RULES):
@@ -79,7 +79,7 @@ def sequential_screen(observe, designs, d, budget, seed, products, *,
             for weights in ({}, candidate):
                 def local(_, m):
                     if (j, m) not in cache:
-                        status, flags, sig = observe(j, m)
+                        status, flags, sig = (observe if compare is None else compare)(j, m)
                         cache[j, m] = status, tuple(flags), sig
                     return cache[j, m]
                 trial = schedule(local, 1, d, width, seed+j, bias=weights)

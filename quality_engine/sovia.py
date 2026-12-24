@@ -24,10 +24,12 @@ def request_message(options):
 def options(message):
     payload = unpack(message,'SOVIA.QA.REQUEST')
     keys(payload,('adapter','seed','budget','policy'))
-    require(payload['adapter'] in ('local-quota','integer-study','integer-checked'),'unregistered adapter')
+    require(payload['adapter'] in ('local-quota','integer-study','integer-checked',
+                                    'timeline-stale','timeline-fixed'),'unregistered adapter')
     require(type(payload['seed']) is int and type(payload['budget']) is int,'invalid request')
     from .campaign import POLICIES
-    minimum = 49 if payload['adapter']=='local-quota' else 26
+    minimum = (93 if payload['adapter'].startswith('timeline-') else
+               49 if payload['adapter']=='local-quota' else 26)
     require(payload['policy'] in POLICIES and minimum<=payload['budget']<=8192,'unsupported settings')
     return {k:v for k,v in payload.items() if k!='adapter'}
 

@@ -33,9 +33,12 @@ def render(report):
                      metric('미탐색 조합',report.get('not_run','미산정'))])
     names = {'training':'기준 입력','search':'탐색','stability':'안정성 확인',
              'comparison':'전이 비교','reproduction':'재현·축소','verification':'사본 검증',
-             'intervention':'수치 개입'}
+             'intervention':'수치 개입','timeline':'순서 시험','timeline_replay':'순서 재현',
+             'timeline_reduce':'순서 축소'}
     phases = ''.join(f'<li>{safe(names.get(k,k))} <b>{v}</b></li>' for k,v in costs['phases'].items())
     def location(c):
+        if 'scenario' in c:
+            return '순서',safe(c['scenario'])
         return (c['block'],c['mask']) if c['block'] is not None else ('수치','—')
     cases = ''.join(f"<tr><td>{location(c)[0]}</td><td>{location(c)[1]}</td><td>{safe(c['status'])}</td>"
                     f"<td>{safe(c['verdict'])}</td></tr>" for c in report.get('cases',[]))
@@ -55,6 +58,8 @@ def render(report):
     highlights = f'<ul>{attention}</ul>' if issues else ''
     reasons = {'baseline_unavailable':'기준 입력을 실행할 수 없습니다.',
                'unstable':'같은 입력에서 응답이 바뀌어 검증을 보류합니다.',
+               'restore_failed':'초기 상태 복원에 실패해 추가 시험을 중단했습니다.',
+               'unstable_trace':'같은 순서로 다시 실행한 결과가 달라졌습니다.',
                'failed_control':'대조 입력도 실패해 변경 원인을 좁힐 수 없습니다.',
                'unlinked_candidate':'발견한 실패와 수정 검증 사례가 연결되지 않았습니다.'}
     numeric = report.get('intervention')
@@ -74,6 +79,18 @@ def render(report):
                   f'<ul>{"".join(findings[:10])}</ul>'
                   '<small>관측에서 추론한 규칙입니다. 정상적인 구간 변화도 반례가 될 수 있습니다. '
                   '자세한 근거와 보류 사유는 report.json에 있습니다.</small></section>')
+    sequences = report.get('timeline')
+    if sequences:
+        rows = sequences['results']
+        counter = sum(r['status']=='FAIL' for r in rows)
+        skipped = sum(r['status']=='NOT_RUN' for r in rows)
+        recovery = sum(bool(r.get('restored')) for r in rows)
+        again = (sequences.get('confirmation') or {}).get('reproduced')
+        state_text = '미실행' if again is None else '재현' if again else '확인 필요'
+        detail += (f'<section><h2>이벤트 순서 시험</h2><p>실행 {len(rows)-skipped}개 · '
+                   f'불일치 {counter}개 · 복원 확인 {recovery}개 · 미실행 {skipped}개</p>'
+                   f'<p>최초 실패 순서　{state_text}</p>'
+                   '<small>제어된 시계로 실행한 순서입니다. 실제 동시성은 별도 검증이 필요합니다.</small></section>')
     note = reasons.get(report.get('reason'),explanation[state])
     return f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
