@@ -177,3 +177,8 @@ if __name__=='__main__':
     measurements = list(table(directory/'pairs.csv'))
     print('QE14-004',len(measurements),match(directory/'summary.csv',
                                           durable_summary(measurements,read(directory/'traces.json'))))
+
+    from .window_study import summary as window_summary
+    directory = ROOT/'QE17-008'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE17-008',len(measurements),match(directory/'summary.csv',window_summary(measurements)))

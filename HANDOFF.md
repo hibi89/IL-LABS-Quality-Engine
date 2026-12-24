@@ -1,5 +1,12 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
+## 재개 2차 · 시점 분리까지
+
+진행 중 실행 코드 [2f8cda3](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2f8cda39ebb0b845b57d7a420117a2e56b259c80)에서 [독립 검산](docs/REFERENCE.md), [실제 저장과 재열기](docs/RECOVERY.md), [시점 대조](docs/DRIFT.md)를 연결했다. 295개 자체 검사와 SQLite 16건, 19개 실험의 재집계를 확인했다. 다음은 QE15-012 전수 음성 이후의 복수 오류 탐색이다. 구현 전 [원장](EXPERIMENT_REGISTRY.md)에 시드·수용 기준을 고정했다. 기본 정책·출시 판단은 유지한다.
+
+## 1차 종료 시점의 인계
+
+
 대상은 `hibi89/IL-LABS-Quality-Engine`의 `feature/autonomous-quality-engine`이다. 10~20단계 구현과 후속 회귀를 완료한 **자체 검증 후보**다. 엔진 실행 코드 [65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678). 검산기와 자료의 새 실험 번호는 [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에 반영했다. 후속 [68bc35d](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/68bc35dbea7a43351e3aca6da489d712ee7a57e7)에서 두 스레드의 SQLite 순서 예제와 회귀검사 6개를, [67d0fc4](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67d0fc40d7ccca631626c003cebcc54d9f73c48a)에서 측정 자료와 검산기를 추가했다. 엔진 파일은 그대로다. 이 문서를 포함하는 후속 커밋은 문서만 변경한다. 문서와 이전 누적 기록이 다르면 원격 HEAD의 코드와 원장을 확인한다.
 
 ## 1. 현재 판본 확인

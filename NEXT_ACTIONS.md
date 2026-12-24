@@ -1,5 +1,14 @@
 # 재개할 작업 · 2026-12-25 KST
 
+## 2차 재개 지점
+
+1. QE15-012 사전 기록대로 음성 블록을 전수 확인한 뒤에만 재탐색하는 경로를 구현하고 전 예산을 비교한다.
+2. QE17-008에서 평가 직전 바뀐 라벨은 과거 점수만으로 식별하지 못했다. 현재 업무의 별도 검산으로 얻은 대조를 선행할 수 있는지 검토한다. 평가 라벨 재사용 금지.
+3. 실행 코드를 동결한 다음 독립 제품과 기존 제품을 별도 평가한다. 명세 충돌·미판정·검증 권한 범위를 기록한다. 독립 검수는 별도다.
+
+## 1차 종료 때의 대기 항목
+
+
 검증한 엔진은 [65ce9ae](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678), SQLite 순서 예제는 [68bc35d](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/68bc35dbea7a43351e3aca6da489d712ee7a57e7), 16개 실험의 검산기는 [67d0fc4](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67d0fc40d7ccca631626c003cebcc54d9f73c48a)다. 공개 HEAD는 인계 문서와 구분해 확인한다. [실험 원장](EXPERIMENT_REGISTRY.md)과 [검증 기록](docs/VALIDATION.md)을 함께 본다. 외부 서비스나 추가 권한이 필요한 작업은 분리한다.
 
 ## 이번 실행에서 확인한 사항

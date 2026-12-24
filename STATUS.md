@@ -1,5 +1,12 @@
 # 검증 상태 · 2026-12-25 KST
 
+## 2차 진행 중
+
+현행 실행 코드 [2f8cda3](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/2f8cda39ebb0b845b57d7a420117a2e56b259c80). [공통 오답 48/48 대조](docs/REFERENCE.md), [별도 프로세스 판독으로 세 오류 각각 150/150 검출](docs/RECOVERY.md), [사전 반전과 뒤늦은 반전의 비교](docs/DRIFT.md)까지 추가했다. 시점 대조 이후 갑자기 바뀐 정답에서 평균 판정 내 오탐률 59.38%로 미달했다. 현재 자문 전용이다. QE15-012는 사전 등록 단계다.
+
+## 1차 검증 기록
+
+
 **10~20단계의 실행 가능한 구현 후보를 연결했다.** Windows 11, CPython 3.11.9와 3.13.17에서 마지막 실행 코드 [65ce9ae](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/65ce9ae4b3ae1cec900b519e8e19e3cbe5a79678)를 확인했다. [a96a25c](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/a96a25cc96286ec71f4def5ffe45cd5144eaf5b8)에서 점수 실험 번호를 분리했다. [68bc35d](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/68bc35dbea7a43351e3aca6da489d712ee7a57e7)의 합성 스레드 예제와 [67d0fc4](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/67d0fc40d7ccca631626c003cebcc54d9f73c48a)의 검산기가 후속 변경이다. [새 사본 검증](docs/VALIDATION.md) · [실험별 비교](EXPERIMENT_REGISTRY.md) · [다음 작업](NEXT_ACTIONS.md)
 
 기본 정책은 **7단계**다. 8·9단계는 이전 API로 선택하며 신규 후보도 명시한 경우에만 사용한다. 독립 기술·디자인 검수 NOT_RUN, 모델 적합성 MODEL_UNVERIFIED, 공식 인수 UNASSESSED, 상용화 HOLD, 병합·배포·등록 NOT_AUTHORIZED. 이 결과는 개발자의 자체 검증이다.
