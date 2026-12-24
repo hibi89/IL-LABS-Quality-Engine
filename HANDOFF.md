@@ -1,8 +1,8 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-## 재개 2차 · 판본 확인과 거절 모형
+## 재개 2차 · 독립 수치 대조와 현재 판본
 
-현재 실행 엔진 [fc5121e](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/fc5121e4214224c019f1c1a8e8c41fe61342a2a7)에서 385개 회귀와 SQLite 16건 통과, [QE15-015](docs/DOMAIN.md)까지 26개 실험을 재계산했다. QE17-011과 012는 원격 고정 사본에서 측정 중이다. [사전 계획](EXPERIMENT_REGISTRY.md)의 QE13-008과 15-016에 착수한다. 동결 전 평가군을 열지 않는다. 아래는 앞선 검증 이력이다.
+[실행 코드 03b0155](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/03b01550b73b7ffb47bb38578d5317faa2174b2b)의 전체 검사 397개와 SQLite 16건이 통과했다. [수치 대조](docs/REFERENCE.md)까지 실험 29개를 재집계했다. [동률·판본](docs/CURRENT.md)을 포함한다. [실험 계획](EXPERIMENT_REGISTRY.md)에 따라 QE15-016과 QE17-013을 진행한다. 동결 전 독립 평가군을 열지 않는다. 아래는 앞선 검증 이력이다.
 
 
 ## 재개 2차 · 전수 블록과 겹치는 수정

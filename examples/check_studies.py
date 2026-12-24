@@ -238,3 +238,8 @@ if __name__=='__main__':
     directory = ROOT/'QE17-012'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE17-012',len(measurements),match(directory/'summary.csv',scope_summary(measurements)))
+
+    from .quantity_study import summary as quantity_summary
+    directory = ROOT/'QE13-008'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE13-008',len(measurements),match(directory/'summary.csv',quantity_summary(measurements)))
