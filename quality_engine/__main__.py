@@ -56,6 +56,14 @@ def demo():
 
 
 def run(args):
+    if args.command == "interaction-plan":
+        from .interactions import blocks, order
+        designs=list(blocks(read(args.seeds),args.count,args.dimension,args.seed))
+        require(bool(designs), "no eligible design")
+        for i,design in enumerate(designs):
+            design["axes"]=list(design["changes"])
+            design["masks"]=order(args.dimension,args.method,args.seed+i,args.budget)
+        return {"interactions.json":pretty(designs)}, f"{len(designs)} blocks, no execution", 0
     if args.command == "experiment-plan":
         from .explore import plan as propose
         steps = propose(read(args.seeds),args.budget)
@@ -125,6 +133,7 @@ def main(argv=None):
     for name, help_text in [("demo", "run synthetic regression and repair"),
                             ("plan", "generate jobs without answer keys"),
                             ("check", "evaluate observed job results"),
+                            ("interaction-plan", "propose multivariable experiments"),
                             ("experiment-plan", "propose single-field experiments without executing them"),
                             ("logic", "check event and snapshot consistency"),
                             ("claims", "compare event claims to optional independent evidence"),
@@ -133,6 +142,13 @@ def main(argv=None):
                             ("motion", "sample the cycloidal motion profile")]:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("--out", type=Path, help="a new directory (by default runs/<UTC timestamp>)")
+        if name == "interaction-plan":
+            cmd.add_argument("seeds",type=Path)
+            cmd.add_argument("--method",choices=("rotation","pairwise","random","controlled_rotation","controlled_pairwise","unrotated","by_degree","layered"),default="rotation")
+            cmd.add_argument("--count",type=int,default=10)
+            cmd.add_argument("--dimension",type=int,default=6)
+            cmd.add_argument("--budget",type=int,default=16)
+            cmd.add_argument("--seed",type=int,default=0)
         if name == "experiment-plan":
             cmd.add_argument("seeds",type=Path)
             cmd.add_argument("--budget",type=int,default=120)

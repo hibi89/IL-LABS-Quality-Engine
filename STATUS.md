@@ -40,3 +40,7 @@
 ### 2026-12-24 KST · feature/auto-experiments
 
 기준 feature/event-logic @ 53faa596f7a0665b5872ce4d8b032ebdcdcd6963. experiment-plan 명령, explore 콜백 API, 단일 변수 실험과 결과 기반 경계 탐색을 추가했다. 로컬 compileall, unittest 62개, demo, SQLite 16건을 확인했다. 독립 검수와 운영 배포는 수행하지 않았다. 비단조 구간, 복수 변수 상호작용, 새로운 정상 표본에 대한 오경고를 추가 검증할 수 있다. 기존 판정 경로는 유지했다.
+
+### 2026-12-24 KST · feature/multivariable-rotation
+
+기준 feature/auto-experiments @ 33da574d176ff99fb9762e22a3df702eb03dc2c1. interaction-plan, 다변수 회전 표본과 조합 시험, 부분집합 최소화·재현, 전수 비교를 추가했다. 기존 검사 경로는 유지했다. compileall, unittest 70건, demo, SQLite 16건 자체 확인. 독립 검수와 운영 배포는 미실행이다. 회전의 일관된 우위는 입증되지 않았다. 다음 평가 대상은 다른 값 수준과 보지 않은 실제 결함 사례다.
