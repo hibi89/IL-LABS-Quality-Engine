@@ -9,16 +9,20 @@ from .paired import trial,save,summarize
 from .switch import contrasts,CAPS,MODES
 
 SEEDS = range(1350,1500)
+CONFIRM = range(1500,1650)
 
 
 def evaluate(rep):
+    confirm = rep in CONFIRM
     out = []
     for d in (6,10):
-        methods = ('7' if d==6 else 'random','15-hull','15-switch12','near0','near1','near3')
+        options = ('near3','nearD') if confirm else ('15-switch12','near0','near1','near3')
+        methods = ('7' if d==6 else 'random','15-hull',*options)
         designs = [dict(changes=dict.fromkeys(range(d),True)) for _ in range(20)]
         def base(j,m):
             return 'ok',(),(m&3,)
-        for mode in MODES+('sparse4','sparse5','sparseExact'):
+        modes = MODES+('sparse4','sparse5','sparseExact')
+        for mode in modes+(('sparsePair',) if confirm else ()):
             caps = CAPS+(800,) if mode=='exact' and d==6 else CAPS
             out.extend(trial(rep,designs,base,[],20,methods,mode,caps,
                              locality=True,neighborhood=True))
@@ -39,15 +43,15 @@ def controls(data):
                    **{k:outcome[k] for k in ('small','waiting','repeated','checking','concentrate','unavailable')})
 
 
-def main(folder):
+def main(folder,confirm=False):
     folder.mkdir(exist_ok=False)
     rows = []
     with ProcessPoolExecutor(2) as pool:
-        for i,batch in enumerate(pool.map(evaluate,SEEDS),1):
+        for i,batch in enumerate(pool.map(evaluate,CONFIRM if confirm else SEEDS),1):
             rows.extend(batch)
             if i%25==0:
                 print(i,len(rows),flush=True)
-    assert len(rows)==72900
+    assert len(rows)==(54600 if confirm else 72900)
     save(folder/'pairs.csv',rows)
     save(folder/'delta.csv',contrasts(rows))
     save(folder/'controls.csv',controls(rows))
@@ -56,4 +60,4 @@ def main(folder):
 
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]),'--confirm' in sys.argv)

@@ -60,3 +60,49 @@ class NeighborTests(TestCase):
         for opts in ({},{'method':'cyclic','sweep':1},{'sweep':1,'batch':2}):
             with self.assertRaises(ValueError):
                 sample(lambda *_: self.fail(),5,5,100,neighbors=2,hull=True,diversity=True,**opts)
+
+    def test_full_neighbor_confirmation(self):
+        result = self.paid(5,6,160,'two',6)
+        self.assertEqual(result['decision']['probes']+result['decision']['reused'],12)
+        end = result['decision']['switched_at']
+        trace = result['trace'][:end]
+        for j in (0,1):
+            first = next(item[1] for item in trace if item[0]==j)
+            self.assertTrue({first^(1<<i) for i in range(6)}.issubset(
+                m for i,m,*_ in trace if i==j))
+        self.assertIsNone(self.paid(5,6,160,'cluster',6)['decision']['switched_at'])
+
+    def test_resume_during_checks(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from quality_engine.campaign import Adapter,audit
+        from quality_engine.interactions import blocks,point
+        rows = [dict.fromkeys('abcdef',False) for _ in range(5)]
+        designs = list(blocks(rows,5,6,812))
+        # Pick a nonzero initial input in two blocks. Lookup stays in the fixture.
+        targets = []
+        for j,block in enumerate(designs):
+            m = proposals(6,'projection',812+j,32)[0]
+            if m and len(targets)<2:
+                i = block['index']
+                targets.append((i,point(rows[i],block['changes'],m)))
+        self.assertEqual(len(targets),2)
+        called = []
+        def run(i,x):
+            called.append((i,x))
+            if (i,x) in targets:
+                raise ValueError()
+            return {'ok':True}
+        a = Adapter('neighborhood','v1','none',run)
+        spec = dict(schema=1,run_id='probe',adapter=a.name,revision='v1',policy='neighbor15',
+                    seed=812,dimension=6,count=5,rows=rows,clock=0,state='clean',
+                    budget=100,screen=72)
+        with TemporaryDirectory() as d:
+            root = Path(d)/'demo'
+            paused = audit(spec,a,root,stop_after=34)
+            self.assertEqual(paused['status'],'PAUSED')
+            result = audit(spec,a,root,resume=True)
+            self.assertEqual(result['decision']['reason'],'concentrate')
+            self.assertEqual(result['costs']['calls'],len(called))
+            self.assertEqual(result,audit(spec,a,root,resume=True))
+            self.assertEqual(result['costs']['calls'],len(called))

@@ -1,0 +1,110 @@
+"""Read-only recomputation of deposited paired studies. No target program is loaded."""
+import csv
+import gzip
+from math import sqrt
+from pathlib import Path
+from statistics import mean,stdev
+
+from .paired import summarize
+from .switch import contrasts,CAPS,MODES,METHODS
+from .neighborhood import controls
+
+
+ROOT = Path(__file__).resolve().parents[1]/'experiments'
+
+
+def check(condition,message):
+    if not condition:
+        raise ValueError(message)
+
+
+def table(path):
+    with (gzip.open if path.suffix=='.gz' else open)(path,'rt',encoding='utf8',newline='') as stream:
+        for row in csv.DictReader(stream):
+            check(None not in row and None not in row.values(),'incomplete CSV')
+            yield row
+
+
+def match(path,rows):
+    original = list(table(path))
+    expected = [{k:'' if v is None else str(v) for k,v in row.items()} for row in rows]
+    check(expected==original,'mismatched '+path.name)
+    return len(original)
+
+
+def verify(folder,version):
+    check(version in (7,8,9),'unknown study')
+    start = 1200+(version-7)*150
+    extra = ('sparse4','sparse5','sparseExact') if version>=8 else ()
+    modes = MODES+extra+(('sparsePair',) if version==9 else ())
+    methods = {7:METHODS,8:('15-hull','15-switch12','near0','near1','near3'),
+               9:('15-hull','near3','nearD')}[version]
+    groups = {(d,m,b,k):set() for d in (6,10) for m in modes
+              for b in CAPS+((800,) if m=='exact' and d==6 else ())
+              for k in methods+('7' if d==6 else 'random',)}
+    all_rows = []
+    for r in table(folder/'pairs.csv.gz'):
+        d,m,b,k = int(r['d']),r['mode'],int(r['budget']),r['method']
+        rep = int(r['rep'])
+        key = d,m,b,k
+        check(key in groups and start<=rep<start+150 and rep not in groups[key],
+              'unexpected or repeated sample')
+        groups[key].add(rep)
+        expected = (8 if m=='sparsePair' else 4 if m.startswith('sparse') else
+                    40 if m in ('same','double') else 20)
+        n = int(r['found'])
+        check(0<=n<=int(r['feasible'])==int(r['total'])==expected,'inconsistent denominator')
+        check(sum(int(r.get(c,0)) for c in ('positive3','mixed3','mixed4','mixed5','exact'))==n,
+              'wrong number of detections')
+        for percent,name in ((1,'first'),(80,'at80'),(95,'at95')):
+            check(bool(r[name])==(100*n>=percent*expected),'wrong target count')
+            check(not r[name] or 20<int(r[name])<=b,'cost outside budget')
+        if k.startswith('near'):
+            w = d if k=='nearD' else int(k[-1])
+            check(0<=int(r['probes'])+int(r['reused'])<=2*w,'incorrect probe count')
+        for c in ('rep','d','budget'):
+            r[c] = int(r[c])
+        all_rows.append(r)
+    check(all(len(v)==150 for v in groups.values()),'missing pair')
+    match(folder/'delta.csv',contrasts(all_rows))
+    if version>=8:
+        match(folder/'controls.csv',controls(all_rows))
+    else:
+        match(folder/'hull.csv',summarize(all_rows,'15-hull'))
+    for d,baseline in ((6,'7'),(10,'random')):
+        match(folder/('summary'+str(d)+'.csv'),
+              summarize([r for r in all_rows if r['d']==d],baseline))
+    return len(all_rows),len(groups)
+
+
+def check_rules(folder):
+    raw = list(table(folder/'pairs.csv'))
+    index = {(int(r['seed']),r['method']):r for r in raw}
+    check(len(index)==len(raw)==450,'missing or repeated experiment')
+    samples = range(14000,14150)
+    summary = []
+    for mode in ('boolean','one','both'):
+        group = [index[i,mode] for i in samples]
+        calls,changes = [],[]
+        for i,r in zip(samples,group):
+            ref = index[i,'boolean']
+            check(ref['order']==r['order'] and ref['joint']==r['joint'],'inconsistent pair')
+            check(17<=int(r['calls'])<=48,'wrong cost')
+            check(int(r['confirmed'])==int(r['ab'])+int(r['c'])==1+int(mode=='both'),
+                  'wrong predicate count')
+            calls.append(int(r['calls']))
+            changes.append(int(r['calls'])-int(ref['calls']))
+        summary.append(dict(method=mode,n=len(group),mean_calls=round(mean(calls),4),
+                            max_calls=max(calls),delta=round(mean(changes),4),
+                            half95=round(1.96*stdev(changes)/sqrt(len(changes)),4),
+                            **{k:sum(int(r[k]) for r in group) for k in
+                               ('ab','c','joint','missed_ab','confirmed')}))
+    match(folder/'summary.csv',summary)
+    return len(raw),3
+
+
+if __name__=='__main__':
+    for n in (7,8,9):
+        name = 'QE15-%03d'%n
+        print(name,*verify(ROOT/name,n),flush=True)
+    print('QE16-004',*check_rules(ROOT/'QE16-004'))
