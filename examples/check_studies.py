@@ -206,3 +206,9 @@ if __name__=='__main__':
     directory = ROOT/'QE17-009'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE17-009',len(measurements),match(directory/'summary.csv',period_summary(measurements)))
+
+    from .domain_study import summary as domain_summary
+    directory = ROOT/'QE15-014'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    print('QE15-014',len(measurements),match(directory/'summary.csv',domain_summary(measurements)))
+    del measurements
