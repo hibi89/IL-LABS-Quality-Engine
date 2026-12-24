@@ -174,6 +174,10 @@ def render(report):
             note = (f"참고 경고 {totals['positive']}건 · 낮은 점수 {totals['negative']}건 · "
                     f"보류 {totals['held']}건<br>점수 분포 차이　"
                     f"{'미산정' if drift is None else round(drift,4)}")
+            settings = review.get('spec',{})
+            if settings.get('decided_percent') is not None:
+                note += (f"<br>정상 대조군에서 판정한 {settings['decided_controls']}건 중 "
+                         f"오경고 {settings['control_flags']}건 · 설정 목표 {settings['decided_percent']}%")
             if review['reasons'].get('distribution_shift'):
                 note += ' · 분포 이동으로 보류'
             compare = review['comparison']
@@ -182,7 +186,8 @@ def render(report):
                          f"<br>판정 내 정밀도 {percent(compare['precision'])} · 재현율 {percent(compare['recall'])}"
                          f" · 오탐률 {percent(compare['fpr'])} · 미탐률 {percent(compare['fnr'])}"
                          f"<br>보류 포함 양성 검출률 {percent(compare['overall_recall'])}"
-                         f" · 대조군 보류율 {percent(compare['hold'])}")
+                         f" · 보류 포함 정상 오경고율 {percent(compare.get('overall_fpr'))}"
+                         f" · 명세 대조 보류율 {percent(compare['hold'])}")
             else:
                 note += '<br>대조 가능한 외부 명세가 없어 정확도를 산정하지 않았습니다.'
         else:

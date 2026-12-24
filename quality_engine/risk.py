@@ -1,5 +1,7 @@
 """Optional independent negative-control gate. No production or release decisions."""
+from bisect import bisect_right
 from dataclasses import dataclass
+from functools import lru_cache
 from math import exp,log,log1p
 
 from .calibration import _check,predict,shift
@@ -12,9 +14,13 @@ class Gate:
     source: str
     heldout_ids: frozenset
     negatives: int
-    rank: int
+    rank: int | None
     cutoff: float | None
     conditional: bool
+    decided_percent: int | None = None
+    decided_controls: int = 0
+    control_flags: int = 0
+    checks: int = 0
 
 
 def upper_rank(n, *, conditional=True):
@@ -25,16 +31,21 @@ def upper_rank(n, *, conditional=True):
     require(type(n) is int and 0<=n<=100000 and type(conditional) is bool,'invalid gate size')
     if not conditional:
         return (n+1)//20
-    # Largest k with Pr(Binomial(n,.05) < k) <= .05. Advance the mass in
+    return _rank(n, 20)
+
+
+@lru_cache(maxsize=4096)
+def _rank(n, denominator):
+    # Largest k with Pr(Binomial(n, 1/denominator) < k) <= .05. Advance the mass in
     # log space to avoid underflow on larger archives. Round conservatively.
     total = 0.
-    mass = n*log1p(-.05)
+    mass = n*log1p(-1/denominator)
     for i in range(n+1):
         total += exp(mass)
         if total>=.05-1e-12:
             return i
         if i<n:
-            mass += log(n-i)-log(i+1)-log(19)
+            mass += log(n-i)-log(i+1)-log(denominator-1)
     raise ValueError('binomial accumulation failed')
 
 
@@ -48,6 +59,38 @@ def calibrate_gate(model, controls, *, conditional=True):
     k = upper_rank(len(negatives),conditional=conditional)
     return Gate(digest(model),digest(controls),ids,len(negatives),k,
                 negatives[k-1] if k else None,conditional)
+
+
+def decided_gate(model, controls, *, percent=5):
+    """Screen strict-to-loose cutoffs, stopping at the first unsupported one.
+
+    For a *fixed* cutoff condition on the number of decided normal controls.
+    Use a lower-tail binomial test of the null that the false-alarm fraction
+    among decisions is at least the target. Never re-order or skip ahead.
+    """
+    require(type(percent) is int and percent in (4,5), 'use a preselected 4 or 5 percent target')
+    _check(controls)
+    ids = frozenset(digest(r['id']) for r in controls)
+    require(ids.isdisjoint(model['ids']), 'controls overlap training')
+    negatives = [x['score'] for x in controls if not x['label'] and x['score'] is not None]
+    positive, tn = [], 0
+    for score in negatives:
+        verdict = predict(model, score)['decision']
+        if verdict is True:
+            positive.append(score)
+        elif verdict is False:
+            tn += 1
+    positive.sort()
+    cutoff, selected, checks = None, 0, 0
+    for k in range(200, -1, -1):
+        threshold = k/200
+        fp = len(positive)-bisect_right(positive, threshold)
+        checks += 1
+        if fp >= _rank(tn+fp, 100//percent):
+            break
+        cutoff, selected = threshold, fp
+    return Gate(digest(model), digest(controls), ids, len(negatives), None, cutoff, True,
+                percent, tn+selected, selected, checks)
 
 
 def triage(model,gate,items):
@@ -81,4 +124,7 @@ def triage(model,gate,items):
         guarded.append(dict(record,decision=None,reason=reason) if reason else record.copy())
     return dict(drift=drift,unrestricted=predictions,guarded=guarded,
                 controls=gate.negatives,rank=gate.rank,conditional=gate.conditional,
-                source=gate.source,cutoff=gate.cutoff)
+                source=gate.source,cutoff=gate.cutoff,
+                **({'decided_percent':gate.decided_percent,'decided_controls':gate.decided_controls,
+                    'control_flags':gate.control_flags,'checks':gate.checks}
+                   if gate.decided_percent is not None else {}))

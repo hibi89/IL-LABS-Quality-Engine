@@ -68,21 +68,25 @@ class SecondLook:
     is available. A scheduled contrast on the final step remains unexecuted.
     """
     def __init__(self, n, d, seed, mode):
-        if mode not in ('close', 'unrelated', 'opposite', 'revisit', 'combined'):
+        if mode not in ('close', 'unrelated', 'opposite', 'revisit', 'combined', 'witness', 'bounded'):
             raise ValueError('unknown second-look mode')
         self.n, self.d, self.seed, self.mode = n, d, seed, mode
         self.counts = {}
+        self.extra = {}
         self.pending = None
         self.active = False
         self.calls = self.reused = self.weighted = self.windows = 0
 
     def promote(self, j):
-        return self.active and self.counts.get(j) == 1
+        return (self.active and self.counts.get(j) == 1 and
+                (self.mode!='bounded' or self.extra.get(j,0)<self.d))
 
     def prepare(self, j, order, k, guard):
         if self.pending is None:
             guard.prepare(j, order, k)
-            self.weighted += int(self.promote(j))
+            if self.promote(j):
+                self.weighted += 1
+                self.extra[j] = self.extra.get(j,0)+1
             return
         block, mask = self.pending
         if j != block or mask in order[:k]:
@@ -113,10 +117,16 @@ class SecondLook:
                 else:
                     self.pending = (j, other)
         before = self.active
-        if (self.mode in ('revisit', 'combined') and step >= 8*self.n
+        if (self.mode in ('revisit', 'combined', 'witness', 'bounded') and step >= 8*self.n
                 and step % (4*self.n) == 0):
             self.active = 0 < 4*len(self.counts)*(1 << self.d) < 3*step
+            if self.mode=='witness' and all(x<2 for x in self.counts.values()):
+                self.active = False
+            if self.mode=='bounded' and not any(map(self.promote,self.counts)):
+                self.active = False
             self.windows += int(self.active)
+        elif self.mode=='bounded' and self.active and not any(map(self.promote,self.counts)):
+            self.active = False
         return self.pending is not None or self.active != before
 
     def summary(self):

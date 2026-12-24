@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .calibration import fit,metrics
 from .contracts import digest,label,number,require
-from .risk import Gate,calibrate_gate,triage
+from .risk import Gate,calibrate_gate,decided_gate,triage
 
 
 @dataclass(frozen=True)
@@ -17,10 +17,12 @@ class Review:
     gate: Gate
 
 
-def from_history(version,measure,training,controls,*,bins=5,minimum=10):
+def from_history(version,measure,training,controls,*,bins=5,minimum=10,decided_percent=None):
     """Training and control rows are externally labeled, unseen by the target planner."""
     model = fit(training,bins=bins,minimum=minimum)
-    result = Review(version,measure,model,calibrate_gate(model,controls))
+    gate = (calibrate_gate(model,controls) if decided_percent is None else
+            decided_gate(model,controls,percent=decided_percent))
+    result = Review(version,measure,model,gate)
     describe(result)
     return result
 
@@ -39,7 +41,10 @@ def describe(study):
             'inconsistent controls or learner')
     return dict(version=label(study.version),model=gate.learner,controls=gate.source,
                 negatives=gate.negatives,rank=gate.rank,cutoff=gate.cutoff,
-                control_ids=digest(sorted(gate.heldout_ids)))
+                control_ids=digest(sorted(gate.heldout_ids)),
+                **({'decided_percent':gate.decided_percent,'decided_controls':gate.decided_controls,
+                    'control_flags':gate.control_flags,'checks':gate.checks}
+                   if gate.decided_percent is not None else {}))
 
 
 def review(study,spec,observations):
@@ -95,4 +100,8 @@ def compare(report,cases):
             labels.append(row['verdict']=='FAIL')
             estimates.append(record)
     report['comparison'] = metrics(labels,estimates) if labels else None
+    if labels:
+        scored = report['comparison']
+        n = scored['fp'] + scored['tn'] + scored['held_negative']
+        scored['overall_fpr'] = scored['fp']/n if n else None
     report['unlabeled'] = len(cases)-len(labels)

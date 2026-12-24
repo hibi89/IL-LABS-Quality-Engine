@@ -41,7 +41,7 @@ def policy(key, observe, designs, d, calls, seed, products):
     if key in ('group4','group8','group-auto'):
         return sample(*args,diversity=True,hull=True,
                       batch={'group4':4,'group8':8,'group-auto':'adaptive'}[key])
-    if key in ('close','unrelated','opposite','revisit','combined'):
+    if key in ('close','unrelated','opposite','revisit','combined','witness','bounded'):
         return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d,contrast=key)
     if key in ('near0','near1','near3','nearD'):
         return sample(*args,diversity=True,hull=True,sweep=8,neighbors=d if key=='nearD' else int(key[-1]))

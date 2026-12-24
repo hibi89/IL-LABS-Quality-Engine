@@ -62,7 +62,7 @@ class ContrastTests(TestCase):
                                         limit=180)['decision']['windows'])
 
     def test_collisions_and_order_extension(self):
-        for mode in ('combined','opposite','close','unrelated','revisit'):
+        for mode in ('combined','opposite','close','unrelated','revisit','witness','bounded'):
             for d in range(2, 8):
                 for seed in (5, 17, 25):
                     rng = Random(seed)
@@ -73,6 +73,22 @@ class ContrastTests(TestCase):
                     r = self.run_screen(mode, f, n=5, d=d, seed=seed, limit=5 << d)
                     self.assertEqual(r['per_block'], [1 << d]*5)
                     self.assertEqual(len(r['hits']), 5)
+
+    def test_limit_revisit_and_require_a_repeat(self):
+        first = lambda j,m,i:'error:X' if not i else 'ok'
+        old = self.run_screen('combined',first,limit=240)
+        witness = self.run_screen('witness',first,limit=240)
+        limited = self.run_screen('bounded',first,limit=240)
+        self.assertEqual(witness['trace'],self.run_screen('opposite',first,limit=240)['trace'])
+        self.assertEqual(witness['decision']['weighted'],0)
+        self.assertGreater(old['decision']['weighted'],6)
+        self.assertEqual(limited['decision']['weighted'],6)
+        # A repeated signal in one block allows a second block to receive attention.
+        def repeated(j,m,i):
+            return 'error:X' if i in (0,1) or (i==2 and j==1) else 'ok'
+        r = self.run_screen('witness',repeated,n=12,limit=510)
+        self.assertEqual(len(r['first_errors']),2)
+        self.assertGreater(r['decision']['weighted'],0)
 
     def test_bad_settings(self):
         with self.assertRaises(ValueError):
