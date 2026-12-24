@@ -171,3 +171,9 @@ if __name__=='__main__':
     directory = ROOT/'QE13-006'
     measurements = list(table(directory/'pairs.csv'))
     print('QE13-006',len(measurements),match(directory/'summary.csv',reference_summary(measurements)))
+
+    from .durable import summary as durable_summary
+    directory = ROOT/'QE14-004'
+    measurements = list(table(directory/'pairs.csv'))
+    print('QE14-004',len(measurements),match(directory/'summary.csv',
+                                          durable_summary(measurements,read(directory/'traces.json'))))

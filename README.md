@@ -2,7 +2,7 @@
 
 [Persistent 개발 시작](START_HERE.md) · [최종설계](MASTER_PLAN.md) · [다음 작업](NEXT_ACTIONS.md)
 
-[독립 문서로 공통 오답 대조하기](docs/REFERENCE.md)
+[독립 문서로 공통 오답 대조하기](docs/REFERENCE.md) · [중단 후 저장 상태 확인하기](docs/RECOVERY.md)
 
 ## 자율 탐색과 수정 검증을 처음 실행할 때
 

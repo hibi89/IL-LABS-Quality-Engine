@@ -1,0 +1,345 @@
+{
+  "ok": {
+    "status": "PASS",
+    "verdict": "PASS",
+    "reason": "confirmed",
+    "closed": true,
+    "initial_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+    "calls": 17,
+    "actions": 8,
+    "probes": 9,
+    "not_run": [],
+    "trace": [
+      {
+        "id": "cancel",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "CANCELLED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "before",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "after",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "commit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d",
+        "expected_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d"
+      },
+      {
+        "id": "again",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d",
+        "expected_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d"
+      },
+      {
+        "id": "copy",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "682c03513bd26a20d3dfb39592c1f1d6217392eaea0d83c691209cc85d745416",
+        "expected_id": "682c03513bd26a20d3dfb39592c1f1d6217392eaea0d83c691209cc85d745416"
+      },
+      {
+        "id": "next",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "2c5aa76d77255652aea35aa6e4be4add7b7303b2c224637430eabdbd2cb41bbf",
+        "expected_id": "2c5aa76d77255652aea35aa6e4be4add7b7303b2c224637430eabdbd2cb41bbf"
+      },
+      {
+        "id": "restore",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "dd6f8c3ba9ba849225935c6c9de457c8a0109dc835fc55b4fab412e0bf05e8ff",
+        "expected_id": "dd6f8c3ba9ba849225935c6c9de457c8a0109dc835fc55b4fab412e0bf05e8ff"
+      },
+      {
+        "id": "resume",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "545fb0a69db317d5312e34c22e306d5cb3c12864b8cbd92494933acd2d70c95d",
+        "expected_id": "545fb0a69db317d5312e34c22e306d5cb3c12864b8cbd92494933acd2d70c95d"
+      }
+    ],
+    "evidence": "9fa059b78e90343a459dc6f2e92136ecb0f20f7286e5f90d196b572a65d8b44c"
+  },
+  "split": {
+    "status": "FAIL",
+    "verdict": "FAIL",
+    "reason": "unexpected_state",
+    "closed": true,
+    "initial_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+    "calls": 5,
+    "actions": 2,
+    "probes": 3,
+    "not_run": [
+      "after",
+      "again",
+      "copy",
+      "next",
+      "restore",
+      "resume"
+    ],
+    "trace": [
+      {
+        "id": "cancel",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "CANCELLED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "before",
+        "status": "FAIL",
+        "reason": "unexpected_state",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": false,
+        "state_id": "5d938d0c62ac40616aef76afdd09b6fd82dc64a756f4ca8b0abf6298d562d31e",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      }
+    ],
+    "evidence": "983979b96c3415fd73e9436dc79933d7cb328522f0c407b5e0839b37f7d88837"
+  },
+  "duplicate": {
+    "status": "FAIL",
+    "verdict": "FAIL",
+    "reason": "unexpected_state",
+    "closed": true,
+    "initial_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+    "calls": 9,
+    "actions": 4,
+    "probes": 5,
+    "not_run": [
+      "copy",
+      "next",
+      "restore",
+      "resume"
+    ],
+    "trace": [
+      {
+        "id": "cancel",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "CANCELLED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "before",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "after",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "commit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d",
+        "expected_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d"
+      },
+      {
+        "id": "again",
+        "status": "FAIL",
+        "reason": "unexpected_state",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": false,
+        "state_id": "5ea580bcd190fce4c0a383ba822a7fa3606c1b2104a862ae86f9ec72e1f79852",
+        "expected_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d"
+      }
+    ],
+    "evidence": "c9722a11566259a3b2ac7befbddfc84a1915575467bb78e3e3e4c29990526c9c"
+  },
+  "latest": {
+    "status": "FAIL",
+    "verdict": "FAIL",
+    "reason": "unexpected_state",
+    "closed": true,
+    "initial_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+    "calls": 15,
+    "actions": 7,
+    "probes": 8,
+    "not_run": [
+      "resume"
+    ],
+    "trace": [
+      {
+        "id": "cancel",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "CANCELLED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "before",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "debit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661",
+        "expected_id": "361356cdee271e72db7a5fc90bb00c56d3cf804dc4558a7c5c120db8401cd661"
+      },
+      {
+        "id": "after",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "INTERRUPTED",
+          "point": "commit"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d",
+        "expected_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d"
+      },
+      {
+        "id": "again",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d",
+        "expected_id": "05e72a20dba601c4321a1f01a403e121c3bebe8cc889a1e2984127648b53e68d"
+      },
+      {
+        "id": "copy",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "682c03513bd26a20d3dfb39592c1f1d6217392eaea0d83c691209cc85d745416",
+        "expected_id": "682c03513bd26a20d3dfb39592c1f1d6217392eaea0d83c691209cc85d745416"
+      },
+      {
+        "id": "next",
+        "status": "PASS",
+        "reason": "confirmed",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": true,
+        "state_id": "2c5aa76d77255652aea35aa6e4be4add7b7303b2c224637430eabdbd2cb41bbf",
+        "expected_id": "2c5aa76d77255652aea35aa6e4be4add7b7303b2c224637430eabdbd2cb41bbf"
+      },
+      {
+        "id": "restore",
+        "status": "FAIL",
+        "reason": "unexpected_state",
+        "response": {
+          "kind": "APPLIED",
+          "point": "done"
+        },
+        "reply_matches": true,
+        "state_matches": false,
+        "state_id": "ec4d72b9d3c5fe7c652b6d783668021b6e5eeca1863d9489e1c230b4583029f7",
+        "expected_id": "dd6f8c3ba9ba849225935c6c9de457c8a0109dc835fc55b4fab412e0bf05e8ff"
+      }
+    ],
+    "evidence": "630601125f04da3995945da09fc22145a03a81f982304a4d99d71d7e784197fe"
+  }
+}
