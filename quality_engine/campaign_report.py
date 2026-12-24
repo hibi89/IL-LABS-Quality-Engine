@@ -114,6 +114,16 @@ def render(report):
                    f'차이 또는 오류 {issues}건 · 판정 불가 관측 {missing}건 · {extra["calls"]}회 호출</p>'
                    '<small>기준·탐색·수치 개입의 개별 명세만 확인합니다. '
                    '순서 시험과 입력 쌍 관계는 별도로 대조하세요.</small></section>')
+    reference = report.get('reference')
+    if reference:
+        citations = ''.join(f'<li>{safe(key)} <b>{safe(source["state"])}</b></li>'
+                            for key,source in sorted(reference['sources'].items()))
+        n = reference['points']
+        missing = sum(row.get('reference',{}).get('verdict') in ('UNASSESSED','HOLD')
+                      for row in report.get('cases',[]))
+        detail += (f'<section><h2>업무 명세 대조</h2><p>명세 {safe(reference["id"])} · 고정 입력 {n}개'
+                   f' · 탐색 응답 중 근거 부족 또는 충돌 {missing}건</p><ul>{citations}</ul>'
+                   '<small>원문 지문의 일치와 문서의 정확성 및 독립 인수는 별개입니다.</small></section>')
     if numeric:
         findings = []
         for panel in numeric['panels']:

@@ -56,6 +56,18 @@ def demo():
 
 
 def run(args):
+    if args.command == 'reference':
+        from .reference import Reference
+        material = {}
+        for name, path in args.document:
+            require(label(name) not in material, 'duplicate document')
+            with Path(path).open('rb') as handle:
+                material[name] = handle.read(16_000_001)
+            require(sum(map(len, material.values())) <= 32_000_000, 'over 32 MB of sources')
+        table = Reference(read(args.spec), material)
+        report = table.review(read(args.observations))
+        message = f"{report['status']} | {report['counts']}"
+        return {'reference.json': pretty(report)}, message, int(report['status'] == 'HOLD')
     if args.command=='estimate':
         from .exact_cost import exact_cost
         require(2<=args.dimension<=12 and 1<=args.blocks<=64 and
@@ -196,6 +208,7 @@ def main(argv=None):
                             ("interaction-plan", "propose multivariable experiments"),
                             ("experiment-plan", "propose single-field experiments without executing them"),
                             ("logic", "check event and snapshot consistency"),
+                            ("reference", "reconcile observations with pinned document examples"),
                             ("claims", "compare event claims to optional independent evidence"),
                             ("context", "check prose and structured relationships"),
                             ("discover", "learn relationships from clean JSON and flag deviations"),
@@ -229,6 +242,10 @@ def main(argv=None):
         if name == "experiment-plan":
             cmd.add_argument("seeds",type=Path)
             cmd.add_argument("--budget",type=int,default=120)
+        if name == "reference":
+            cmd.add_argument("spec", type=Path)
+            cmd.add_argument("observations", type=Path)
+            cmd.add_argument("--document", nargs=2, action="append", default=[], metavar=("ID","PATH"))
         if name == "claims":
             cmd.add_argument("pairs", type=Path)
         if name in ("discover", "context", "logic"):

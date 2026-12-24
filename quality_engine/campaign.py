@@ -17,6 +17,7 @@ from . import advisory,equivalence,intervention,recheck,timeline
 from .journal import journal, Pause
 from .logic import LogicModel
 from .repair import CopyChanged, intact, verify, validate_suite
+from .reference import Reference
 from .sampling import sample
 from .sequential import sequential_screen
 
@@ -160,6 +161,9 @@ def plan(request, adapter):
                 cross_check=adapter.cross_check,timeline=order,reproduce_limit=adapter.reproduce_limit,
                 profiles=digest(adapter.profiles),memory=digest(adapter.records),
                 review=advisory.describe(adapter.review),pairs=pairs,reuse_controls=adapter.reuse_controls)
+    if type(adapter.oracle) is Reference:
+        spec['reference'] = adapter.oracle.describe()
+        spec['oracle'] = digest([adapter.oracle_version, adapter.oracle.version])
     require(len(canonical(spec))<=8_000_000,'oversized plan')
     return spec,designs
 
@@ -198,6 +202,8 @@ def _assess(adapter, i, x, status, value):
         return 'UNASSESSED',()
     try:
         result = adapter.oracle(i,deepcopy(x),deepcopy(value))
+        if type(adapter.oracle) is Reference:
+            return result.verdict,result.rules
         if result is True:
             return 'PASS',()
         if result is False:
@@ -362,6 +368,8 @@ def _execute(adapter, spec, designs, log):
         cases.append(dict(index=i,block=j,mask=m,status=s,verdict=verdict,signals=flags,
                           held_signals=held,rules=list(ids),
                           input_id=digest(x),observation_id=digest([s,y])))
+        if 'reference' in spec and s=='ok':
+            cases[-1]['reference'] = adapter.oracle(i,x,y).record()
         if verdict=='FAIL':
             for code in ids or (None,):
                 if code not in failures:
@@ -466,6 +474,8 @@ def _audit(request, adapter, folder, *, resume, stop_after=None, expected_tip=No
         common = dict(schema=1,run_id=request['run_id'],plan_id=log.identity,
                       revision=request['revision'],policy=request['policy'],graph=spec['graph'],
                       transfer=spec['transfer'],release='NOT_AUTHORIZED',independent='NOT_RUN')
+        if 'reference' in spec:
+            common['reference'] = spec['reference']
         def checkpoint(phase, next_input, units):
             next_job = dict(phase=phase,index=log.index+1,request=next_input)
             if units>1:
