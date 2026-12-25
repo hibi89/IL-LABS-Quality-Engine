@@ -1,5 +1,15 @@
 # IL LABS Quality Engine
 
+## 제품 응답에 따라 검사 순서 선택
+
+캠페인 또는 오프라인 교환에서 `policy`를 `auto`로 지정한다. 여러 입력에 같은 응답이 나오면 단독 변화를 확인하고, 여러 블록에서 예외가 드문 경우 남은 예산을 집중 배정한다. 일반적인 기본값은 `legacy7`이다. [실행법과 판정 범위](docs/AUTO.md)
+
+```powershell
+python -m examples.auto_demo --out runs/auto-01
+```
+
+`form/final/report.html`과 `sparse/final/report.html`의 **자동 검사 전략**에서 선택 이유와 호출 수를 확인한다. 두 예제는 의도적으로 결함과 미확정 예외를 포함한다.
+
 > **[Codex 개발 인계서 열기 →](CODEX_START.md)** · QE-W03~W08 · [인수 시험 12건](docs/QE_V2_FINAL.md#acceptance)
 
 ## V2 · 제한된 시험 횟수로 더 많은 조건을 확인하는 방법

@@ -1,5 +1,7 @@
 # 시험 계약 v1
 
+캠페인과 파일 교환의 선택형 [auto](AUTO.md)는 완료한 탐색에 대한 예외 상태와 범주 일치 여부만 참조한다. 학습값·정답·판정 자료를 전략 선택기에 직접 전달하지 않는다. 총예산과 재현 비용 규칙은 기존과 같다. 로컬 report.json의 decision과 allocation에 추가 검사 내역이 남는다. 정책이나 엔진 코드가 달라지면 새 작업 폴더에서 시작한다. 기존 계획, 업무별 승인, 출시 여부를 변경하지 않는다.
+
 ## 이진 시험과의 연결
 
 coverage-plan/2는 추가 행을 명시한 독립 8축 계획에만 사용하며 design/2와 짝을 이룬다. 두 계획 버전은 동일한 검산 절차와 v1 작업 파일을 사용한다. coverage-expect/1의 필수 키는 schema, project, variables, requirement, oracle_version, initial_state, cases다. cases의 각 항목에는 변수 순서의 row와 JSON 값 expect가 필요하다. [기대값 예제](../examples/coverage_answers.json)와 [파일 교환 절차](COVERAGE.md)를 참고한다.
