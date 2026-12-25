@@ -121,6 +121,11 @@ def audit(request, submitted):
                     for a,b in product(range(2),repeat=2)}
         feasible = {f"{i}{j}:{r[i]}{r[j]}" for r in valid for i,j in combinations(range(8),2)}
         buckets = [model[k] for k in ("possible", "impossible", "unknown")]
+        pins = request["required_rows"]
+        require(len(model["pins"])==len(pins) and
+                all(s=="unknown" or s==("possible" if r in valid else "impossible")
+                    for r,s in zip(pins,model["pins"])), "pin classification mismatch")
+        require(bool(rows)==(expected["status"]=="READY"), "invalid constrained status")
         require(set().union(*buckets) == universe and sum(map(len,buckets)) == 112 and
                 set(buckets[0]) <= feasible and not feasible.intersection(buckets[1]), "model mismatch")
         if rows:

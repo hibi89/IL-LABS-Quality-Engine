@@ -39,3 +39,21 @@ class Feasible(unittest.TestCase):
         p = design(self.q)
         self.assertEqual(p["reason"],"INFEASIBLE")
         self.assertTrue(audit(self.q,p)["verified"])
+
+    def test_six_row_rescue(self):
+        for pin in ([0]*8,[1]*8,[1,0]*4):
+            for rules in ([],[dict(id="relative",terms={"A":1,"B":1 if pin[0]!=pin[1] else -1},
+                                   min=pin[0]^pin[1],max=pin[0]^pin[1])]):
+                q = dict(self.q,search_budget=6,required_rows=[pin],rules=rules)
+                p = design(q)
+                self.assertTrue(audit(q,p)["verified"])
+                self.assertEqual(p["status"],"READY")
+                self.assertEqual(p["rows"][0],pin)
+                self.assertEqual(len(p["rows"]),6)
+                self.assertEqual(p["coverage"]["patterns"]["2"]["count"],110 if rules else 112)
+                self.assertLessEqual(p["nodes"],200000)
+        q = dict(self.q,search_budget=5,rules=[])
+        self.assertEqual(design(q)["status"],"HOLD")
+        rows,reason,info = replan(dict(q,search_budget=6),budget=5601)
+        self.assertEqual((rows,reason),([],"UNKNOWN"))
+        self.assertLessEqual(info["nodes"],5601)

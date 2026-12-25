@@ -93,6 +93,35 @@ def replan(q, budget=200000):
         return max((r for r in choices if r not in rows),
                    key=lambda r:tuple(len(a-b) for a,b in zip(vectors[tuple(r)],seen)),
                    default=None)
+
+    def rescue():
+        # Six rows suffice for up to ten independent binary columns. Relative
+        # to a legal anchor, each column changes in a distinct 3-subset of
+        # five slots. Two sets intersect and each has a private slot. The
+        # anchor supplies 00. Equal/complementary axes share a change set.
+        nonlocal left
+        if cap < 6 or left < len(choices):
+            return finish([], "UNKNOWN")
+        left -= len(choices)
+        anchor = pins[0] if pins else choices[0]
+        relative = [tuple(row[i]^anchor[i] for row in choices) for i in range(8)]
+        groups = list(dict.fromkeys(col for col in relative if any(col)))
+        for design in combinations(combinations(range(5),3),len(groups)):
+            if left < 6:
+                break
+            left -= 6
+            changes = dict(zip(groups,design))
+            trial = pins.copy() or [anchor]
+            for slot in range(5):
+                row = [a ^ int(slot in changes.get(col,())) for a,col in zip(anchor,relative)]
+                if tuple(row) not in vectors:
+                    break
+                if row not in trial:
+                    trial.append(row)
+            else:
+                if len(trial)<=cap and cover(trial)[0]==target:
+                    return finish(trial,"six-row completion")
+        return finish([], "UNKNOWN")
     rows = pins.copy()
     while len(rows) < cap and cover(rows)[0] != target:
         row = best(rows,cover(rows))
@@ -109,5 +138,5 @@ def replan(q, budget=200000):
                 rows = trial+[row]
                 break
         else:
-            return finish([], "UNKNOWN")
+            return rescue()
     return finish(rows, "feasible pairs")
