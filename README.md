@@ -240,3 +240,6 @@ seeds.json은 같은 열을 가진 단순 값의 JSON 객체 배열이다. CLI�
 ## 자율 실험 · 10~20단계
 [로컬 설치·재개·어댑터 설명서](docs/CAMPAIGN.md) · [단계별 근거](STATUS.md) · [비교 원장](EXPERIMENT_REGISTRY.md)
 기본은 기존 7단계입니다. 자체 시험에서 통과한 사본도 운영 수정이나 고객 인수를 뜻하지 않습니다.
+
+
+[세로 영상 시각 비교 CLI · 실험용](docs/VIDEO_AUDIT.md)

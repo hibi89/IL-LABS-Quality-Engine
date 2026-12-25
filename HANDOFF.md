@@ -82,3 +82,8 @@ QE17-013의 합성 본 시험은 도중에 멈췄다. 완료된 결과로 인용
 QE13-006 코드 5e5432804ccf1d3ac6a15d6c314651918b96af6b. Windows 원격 사본 지문 e0254c1a3144d9ce722f0f9de81c7e2b94a1a38bef5e406cb3fc77058fdb0021. [고정 명세 대조와 재현](docs/REFERENCE.md). 277개 회귀와 SQLite 16건 통과. 후속 실행은 QE14-004다.
 
 QE14-004의 통합 복구 검증은 f788f9b9aefe8bf46b6a6e22991fa9befcd8f5cb, 원격 CRLF 엔진 지문 1d2979412227b53b6d7a51c7727ae6ce4d040598c7a49df6079a9da473df0a24이다. 287개 회귀와 SQLite 16건, [복구 예제](docs/RECOVERY.md), 18개 연구 재집계 통과. 이후 QE17-008은 점수와 정답의 시점 변화를 분리한다.
+
+
+## 2026-12-25 KST · feature/visual-audit
+
+기준 df2e2ec191935e80de5779d5b0477867b98e7fc1. [독립 영상 평가 CLI](docs/VIDEO_AUDIT.md)를 추가했다. 새 국소 시험 5건 및 입력 순서 교환 검증 통과. 최신 전체 회귀·독립 검수·배포 NOT_RUN. 기존 중지된 연구 작업은 재개하지 않았다. 다음 검증은 별도 평정자와 미관측 영상의 선호 일치도다.
