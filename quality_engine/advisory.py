@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from . import drift as periods
-from . import current, local_calibration, recurrence
+from . import current, local_calibration, monitor, recurrence
 from .calibration import fit,metrics
 from .contracts import digest,label,number,require
 from .risk import Gate,calibrate_gate,decided_gate,triage
@@ -17,7 +17,7 @@ class Review:
     measure: object
     learner: dict
     gate: Gate
-    history: periods.History | recurrence.Selection | local_calibration.Routing | current.Checkpoint | None = None
+    history: periods.History | recurrence.Selection | local_calibration.Routing | current.Checkpoint | monitor.Monitor | None = None
     scope: object = None
 
 
@@ -72,7 +72,32 @@ def from_current(version,measure,archive,probe,controls,*,as_of,scope,previous=N
     return study
 
 
+def check_current(study,sample,*,size):
+    """Use one disjoint, labeled preflight at the current decision point."""
+    require(type(study) is Review and type(study.history) is current.Checkpoint,
+            'expected a bound current calibration')
+    describe(study)
+    model,gate,evidence = monitor.inspect(study.learner,study.gate,study.history,sample,
+                                          size=size,target=study.scope())
+    result = Review(study.version,study.measure,model,gate,evidence,study.scope)
+    describe(result)
+    return result
+
+
+def renew_current(study,archive,probe,controls,*,as_of):
+    require(type(study) is Review and type(study.history) is monitor.Monitor,
+            'expected a prespecified alarm check')
+    describe(study)
+    checked = study.learner,study.gate,study.history
+    model,gate,evidence = monitor.renew(archive,checked,probe,controls,as_of=as_of,target=study.scope())
+    result = Review(study.version,study.measure,model,gate,evidence,study.scope)
+    describe(result)
+    return result
+
+
 def _period_module(history):
+    if type(history) is monitor.Monitor:
+        return monitor
     if type(history) is current.Checkpoint:
         return current
     if type(history) is local_calibration.Routing:
@@ -93,7 +118,7 @@ def describe(study):
     require(isinstance(gate,Gate) and gate.conditional and gate.learner==digest(study.learner),
             'inconsistent controls or learner')
     extra = {}
-    if type(study.history) is current.Checkpoint:
+    if type(study.history) in (current.Checkpoint,monitor.Monitor):
         require(callable(study.scope) and study.scope()==study.history.target,
                 'revision changed since calibration')
     else:
@@ -152,7 +177,7 @@ def review(study,spec,observations):
         result = triage(study.learner,study.gate,items)
     else:
         kwargs = dict(at=study.history.as_of)
-        if type(study.history) is current.Checkpoint:
+        if type(study.history) in (current.Checkpoint,monitor.Monitor):
             kwargs['target'] = study.scope()
         result = _period_module(study.history).apply(study.learner,study.gate,study.history,
                                                      items,**kwargs)

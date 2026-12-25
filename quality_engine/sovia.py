@@ -30,6 +30,7 @@ def options(message):
                                     'review-return','review-novel','review-after',
                                     'review-local','review-partial','review-delayed',
                                     'review-revision','review-renewed','review-unmarked',
+                                    'review-monitor','review-resampled',
                                     'pair-declared','pair-inferred','pair-reuse','pair-except',
                                     'quota-recheck','quota-regression','quota-overlap','quota-stop'),
             'unregistered adapter')

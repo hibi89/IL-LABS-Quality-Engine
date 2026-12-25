@@ -117,10 +117,17 @@ def current_example(name,seed,policy,budget):
 
     archive = prepare([(panel(0,480,True),panel(1,480,True)),(panel(2,480),panel(3,480))],bins=2)
     old = scope(b'prior')
-    current = old if name=='review-unmarked' else scope(b'changed')
+    current = old if name in ('review-unmarked','review-monitor','review-resampled') else scope(b'changed')
     args = 'current-v1',lambda y:y['risk'],archive
     study = from_current(*args,Sample(panel(4,240),old),Sample(panel(5,1200),old),
                          as_of=6,scope=lambda:current)
+    if name in ('review-monitor','review-resampled'):
+        from .advisory import check_current,renew_current
+        sample = Panel(6,[dict(r,id='alarm.'+r['id']) for r in panel(6,120,True).rows])
+        study = check_current(study,Sample(sample,current),size=120)
+        if name=='review-resampled':
+            study = renew_current(study,archive,Sample(panel(6,240,True),current),
+                                  Sample(panel(7,1200,True),current),as_of=8)
     if name=='review-renewed':
         study = from_current(*args,Sample(panel(6,240,True),current),Sample(panel(7,1200,True),current),
                              as_of=8,scope=lambda:current,previous=study)

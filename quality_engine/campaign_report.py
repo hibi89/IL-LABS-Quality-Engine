@@ -209,6 +209,18 @@ def render(report):
                          f"오경고 {settings['control_flags']}건 · 설정 목표 {settings['decided_percent']}%")
             history = settings.get('history')
             if history:
+                if history.get('check')=='negative_tail':
+                    note += (f"<br>시점 {history['examined']} 독립 경보 표본 {history['size']}건"
+                             f" · 판정 음성 {history['decided']}건 중 오경고 {history['flags']}건")
+                    if history['alarm'] is None:
+                        note += ' · 판정 음성이 없어 보류'
+                    elif history['alarm']:
+                        note += ' · 오경고 증가 감지'
+                        if not history['renewed']:
+                            note += ' · 재검산 전 권고 보류'
+                    else:
+                        note += ' · 경보 없음'
+                    history = history['active']
                 if 'current_scope' in history:
                     choice = history['selection']
                     note += (f"<br>선택한 이력 {choice['selected']+1} / {len(choice['periods'])}개"
