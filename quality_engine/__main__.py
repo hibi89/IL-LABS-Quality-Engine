@@ -56,6 +56,18 @@ def demo():
 
 
 def run(args):
+    if args.command == "probe":
+        from .witness import probe_plan
+        result = probe_plan(read(args.spec))
+        message = (f"Fixed {len(result['fixed_budget'])} | pairs "
+                   f"{result['pairs_covered']}/{result['pairs_total']} | "
+                   f"extended {len(result['pair_complete'])} | model only")
+        return {"probe.json": pretty(result)}, message, 0
+    if args.command == "witness":
+        from .witness import solve
+        result = solve(read(args.spec), args.nodes)
+        message = f"{result['status']} | witnesses {len(result['witnesses'])} | model only"
+        return {"witness.json": pretty(result)}, message, 3 if result["status"] == "UNKNOWN" else 0
     if args.command == 'publication':
         from .publication import Publication
         review = Publication(read(args.spec)).review(read(args.evidence))
@@ -218,6 +230,8 @@ def main(argv=None):
                             ("interaction-plan", "propose multivariable experiments"),
                             ("experiment-plan", "propose single-field experiments without executing them"),
                             ("logic", "check event and snapshot consistency"),
+                            ("probe", "compare binary neighbor and pairwise plans"),
+                            ("witness", "find two feasible inputs or explain a conflict"),
                             ("publication", "check the live and restored states at a recorded boundary"),
                             ("quantities", "derive a finite reference with explicit decimal units"),
                             ("reference", "reconcile observations with pinned document examples"),
@@ -263,7 +277,9 @@ def main(argv=None):
         if name in ("discover", "context", "logic"):
             cmd.add_argument("training", type=Path)
             cmd.add_argument("observations", type=Path)
-        if name in ("plan", "check", "quantities", "publication"):
+        if name == "witness":
+            cmd.add_argument("--nodes", type=int, default=20000)
+        if name in ("probe", "witness", "plan", "check", "quantities", "publication"):
             cmd.add_argument("spec", type=Path)
         if name in ("check", "publication"):
             cmd.add_argument("evidence", type=Path)

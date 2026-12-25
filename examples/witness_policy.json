@@ -1,0 +1,13 @@
+{
+  "schema": "witness/1",
+  "id": "friday",
+  "variables": ["friday", "staff", "security", "remote"],
+  "rules": [
+    {"id": "on-friday", "terms": {"friday": 1}, "min": 1, "max": 1},
+    {"id": "team", "terms": {"security": 1}, "min": 1, "max": 1},
+    {"id": "membership", "terms": {"staff": 1, "security": -1}, "min": 0, "max": 1},
+    {"id": "guaranteed-remote", "terms": {"remote": 1, "staff": -1, "friday": -1}, "min": -1, "max": 1},
+    {"id": "onsite", "terms": {"security": 1, "remote": 1}, "min": 0, "max": 1},
+    {"id": "irrelevant", "terms": {"staff": 1}, "min": 0, "max": 1}
+  ]
+}

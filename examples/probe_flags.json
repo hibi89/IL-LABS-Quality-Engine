@@ -1,0 +1,5 @@
+{
+  "schema": "probe/1",
+  "variables": ["a", "b", "c", "d", "e", "f", "g", "h"],
+  "hypothesis": {"a": 1, "b": 0, "c": 1, "d": 1}
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "witness/1",
+  "id": "orders",
+  "variables": ["A", "B", "C", "D"],
+  "rules": [
+    {"id": "amount", "terms": {"A": 60, "B": 40, "C": 70, "D": 30}, "min": 100, "max": 100}
+  ]
+}
