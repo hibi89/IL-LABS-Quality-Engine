@@ -9,6 +9,11 @@ GOLD = {
     "R": bytes.fromhex("00 8e 4d 2b 17 3c c3 f0"),
     "M": bytes.fromhex("00 8c 4b 27 1d 3a d6 f1"),
 }
+GOLD["R9"] = GOLD["R"] + bytes.fromhex("18")
+GOLD["R12"] = GOLD["R"] + bytes.fromhex("5a 66 99 a5")
+GOLD["R13"] = GOLD["R12"] + bytes.fromhex("18")
+GOLD["R16"] = GOLD["R12"] + bytes.fromhex("71 b2 d4 e8")
+GOLD["R17"] = GOLD["R16"] + bytes.fromhex("0f")
 
 
 def restore(request):
@@ -46,7 +51,24 @@ def projections(request, rows, base):
             if p not in seen:
                 d = sum(v != guess[names[i]] for i, v in zip(active, p))
                 gaps[d].append("".join(map(str, p)))
-    return dict(patterns=result, gaps=gaps, missing=[r for r in request["required_rows"] if r not in rows])
+    summary = dict(patterns=result, gaps=gaps, missing=[r for r in request["required_rows"] if r not in rows])
+    if request.get("schema") == "coverage-plan/2":
+        groups = []
+        for triple in combinations(active,3):
+            for i,name in enumerate(names):
+                if i in active:
+                    continue
+                axes = [names[j] for j in triple] + [name]
+                counts = [0]*5
+                actual = {tuple(r[j] for j in (*triple,i)) for r in rows}
+                for p in actual:
+                    distance = sum(p[j] != guess[axes[j]] for j in range(3))
+                    counts[distance + int(p[3] != request["baseline"][i])] += 1
+                groups.append(dict(axes=axes,counts=counts))
+        summary["swaps"] = dict(groups=groups,total=[16,64,96,64,16],
+            minimum=[min(g["counts"][d] for g in groups) for d in range(5)],
+            covered=[sum(g["counts"][d] for g in groups) for d in range(5)])
+    return summary
 
 
 def check_rows(rows, expected):

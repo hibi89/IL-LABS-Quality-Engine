@@ -10,7 +10,7 @@ import sys
 FIXTURES = frozenset("""
     pilot receipts sovia integer exchange timeline fixed rules review pair declared reuse external
     quota-recheck quota-regression quota-overlap quota-stop pair-except
-    coverage_flags probe_flags witness_orders witness_policy
+    coverage_flags coverage_robust probe_flags witness_orders witness_policy
 """.split())
 
 

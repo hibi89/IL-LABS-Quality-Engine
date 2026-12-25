@@ -1,0 +1,9 @@
+{
+  "schema": "coverage-plan/2", "id": "robust-01",
+  "variables": ["A","B","C","D","E","F","G","H"],
+  "baseline": [0,0,0,0,0,0,0,0],
+  "hypothesis": {"A":1,"B":0,"C":1,"D":1},
+  "source": "reviewer", "profile": "R17",
+  "search_budget": 17, "confirmation_budget": 0,
+  "rules": [], "required_rows": [], "seed": 251225
+}
