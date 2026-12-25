@@ -51,3 +51,49 @@ python -m examples.coverage_study --out runs/study-01
 ```
 
 [원장](../EXPERIMENT_REGISTRY.md)의 QE-W07 사전 등록과 같은 비교다. 원래 본시험은 b10a205에서 실행했다. 새 사본에서는 코드 지문을 확인하고 실험별로 분리한다. trials.json은 반복별 합계와 순서 지문, summary.json은 짝 비교와 도달 실패 수, environment.json은 코드 및 환경이다. 불완전한 폴더는 재집계하지 않는다. 원본·장부·제품·평가 정답은 공개 트리에 넣지 않는다.
+
+## 다른 로컬 프로그램에 입력을 넘길 때
+
+위의 design-01과 replay-01을 만든 뒤 아래 명령으로 파일 기반 경로를 확인한다. 예제에서는 합성 실행이 남긴 작업과 관측을 재사용한다.
+
+```powershell
+$q = "examples/coverage_flags.json"
+$p = "runs/design-01/plan.json"
+$e = "examples/coverage_answers.json"
+python -m quality_engine coverage-jobs $q $p --expect $e --out runs/jobs-01
+python -m quality_engine coverage-check $q $p runs/replay-01/before/observations.json --expect $e --revision before --out runs/check-before
+python -m quality_engine coverage-check $q $p runs/replay-01/after/observations.json --expect $e --revision after --out runs/check-after
+python -m examples.coverage_replay $q $p --verify runs/replay-01
+```
+
+1. 검수자는 [합성 기대값 예제](../examples/coverage_answers.json)처럼 프로젝트·변수 순서·요구·근거 판본·초기 상태와 각 계획 행의 기대값을 독립적으로 고정한다. cases의 순서는 무관하지만 누락·중복·추가 행은 거절한다. 두 명령은 계획을 처음부터 재검산한다.
+2. 실행 측에는 jobs.json만 준다. binding.json과 기대값은 검수자가 보관한다. 신뢰된 호출기가 [v1 형식](CONTRACT.md)의 observations.json에 원래 프로젝트와 plan_id, 실제 판본, 출처와 작업별 관측을 남긴다. 수정판이 같은 계획과 계약을 썼다면 동일 지문의 runs에 시간순으로 묶을 수 있다. 마지막 판본과 --revision은 같아야 한다.
+3. coverage-check는 최신 판본의 유효 범위와 별도로 report.json에 이력을 남긴다. 예제의 첫 검사는 HOLD로 종료 코드 1, 수정 후 검사는 PASS로 0이다. 잘못된 계획·자료는 2다. 두 명령에서 --expect를 모두 빼면 탐색 전용으로 별도 ID를 쓴다. 이때 판정은 INCONCLUSIVE로 3이며 판정용 보고서가 없다. unavailable은 NOT_RUN이다. 파일에서 읽은 정상 반환은 ACCEPTED다. 업무상 거절을 분류하려면 로컬 execute의 rejected 함수를 사용한다. 외부의 실제 총호출·재시도·경과시간은 이 파일만으로 알 수 없으므로 null이다.
+4. 별도 프로세스로 실행하는 대신 파이썬에서 직접 연동할 수도 있다. 아래 callback에는 변수와 값만 전달된다.
+
+```python
+from quality_engine.contracts import read
+from quality_engine.coverage_replay import execute, verify
+
+q = read("examples/coverage_flags.json")
+p = read("runs/design-01/plan.json")
+options = dict(oracle_version="always-zero-v1", source="synthetic")
+def oracle(row):
+    return 0
+receipt = execute(q, p, "before", lambda row: row["A"] & row["C"], oracle, **options)
+print(verify(q, p, "before", receipt, oracle, **options))
+```
+
+verify는 제품을 호출하지 않는다. 사용자가 고정한 계약과 관측으로 작업 ID·판정·재현·축소·커버리지·호출 수를 다시 만든다. 시계와 메모리는 형식만 검사하며 서명 인증이나 독립 감사는 제공하지 않는다. JSON의 명령을 실행하지 않는다. 실패 세부 분류가 없고 축소 중 기대값이나 실패 출력이 달라지면 최소성을 보류한다. 반복에서 같은 crash라도 예외 종류가 바뀌면 불안정으로 취급한다. 오류 원문은 저장하지 않는다.
+
+## 선택형 추가 계획과 여러 블록
+
+```powershell
+python -m quality_engine design examples/coverage_robust.json --out runs/robust-01
+python -m quality_engine audit-design examples/coverage_robust.json runs/robust-01/plan.json --out runs/robust-review
+python -m quality_engine campaign --request examples/coverage_balanced.json --out runs/balanced-01
+```
+
+- coverage-plan/2는 독립 8축·가설 4축·제약과 필수 행 없음에 한정한다. R9, R12, R13, R16, R17을 명시하며 예산이 부족하면 HOLD다. R12는 지정 4축의 거리 2까지, R16은 16개 조합 전부를 포함한다. 홀수 크기는 해당 짝수 표에 단일 반전 공백을 줄이는 행을 한 개 추가한다. [검산과 비용](QE-W07-followup.md)을 참고한다. 기존 /1에서는 자동 증액하지 않는다.
+- /1의 제약 계획에서 단일 교체가 실패하면 6행 구성을 제한적으로 시험한다. 기준 행과 나머지 5행 중 3행에서 비트를 바꾸며 상호 독립인 열에는 서로 다른 세 자리 집합을 준다. 두 집합에 공통·각자 전용 자리가 있고 기준 행에서는 둘 다 바뀌지 않는다. 상수는 고정하고 동치·반대 축은 같이 바꾼다. 모든 행의 적법성, 필수 행 순서, 예산, 목표 쌍 전부를 다시 확인한다. 실패하면 UNKNOWN이다. 6행 계획은 고정표의 8행 보장을 주장하지 않는다.
+- 여러 블록에서는 캠페인이나 오프라인 exchange의 policy에 balanced를 지정한다. 위 합성 campaign은 의도한 결함으로 HOLD가 정상이다. 첫 관측이 예외인 블록의 잔여 비용이 다른 곳으로 갈 수 있다. 모든 블록의 쌍 보장이 필요하면 검산된 고정 계획을 쓴다. 조용히 잘못된 결과를 내는 프로그램과 희귀 오류에서 성능이 떨어질 수 있다. 기본값은 legacy7이다.

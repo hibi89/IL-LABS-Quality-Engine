@@ -4,6 +4,8 @@
 
 ## V2 · 제한된 시험 횟수로 더 많은 조건을 확인하는 방법
 
+**[로컬 실행과 외부 작업 파일](docs/COVERAGE.md)** · [추가 행 및 대조 시험](docs/QE-W07-followup.md) · [처음 적용한 계획과 비교](docs/QE-W07.md)
+
 [![8회 시험에서 세 가지 계획이 확인하는 네 조건의 조합과 공백](docs/qe-v2-coverage.svg)](docs/QE_V2_FINAL.md)
 
 **[최종 설계도 열기](docs/QE_V2_FINAL.md)** · [구현 순서](docs/QE_V2_FINAL.md#build) · [인수 시험 12개](docs/QE_V2_FINAL.md#acceptance) · [표 검산](docs/QE_V2_FINAL.md#audit)

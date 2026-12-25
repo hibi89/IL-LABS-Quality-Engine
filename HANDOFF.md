@@ -1,3 +1,9 @@
+## 후속 검증 경로 · 2026-12-25 KST
+
+feature/coverage-preserving-probes에서 실험 코드 9d29f9ec9563119de259da2ea6876db312d56871, 실행 엔진 cfa5fc7f110f4f89222521b011ad7513ffb00b04, 합성 판정 대조 272c2dbd8afd506b11be29fbb7cbfda1fbbe1550. [사용법](docs/COVERAGE.md) · [반증 결과](docs/QE-W07-followup.md). 아래 이력은 선행 판본이다.
+
+W07D1 최초 실행은 9d29f9e의 별도 고정 사본에서 `python -m examples.coverage_screen_study --out ../study2 --workers 3`으로 시작했다. 원본 작업 폴더가 있으면 같은 코드와 환경에서 활성 작업이 종료된 뒤에만 --resume을 붙인다. 새 재현은 별도 폴더를 쓴다. 개별 반복과 환경의 지문, 150개 전부가 검증되기 전 수치는 본평가에 넣지 않는다. 이후 엔진 변경분은 실행 기록·입력 보존과 제약 계획 복구이며 선택 정책은 바뀌지 않았다.
+
 ## 검증 결과 · 2026-12-25 KST · feature/coverage-preserving-probes
 
 시작 e13f8a098ecad2b18bdb12a25ee405836cd1e053 → 제품 연결 및 엔진 d9a33d571602639414b8cbfc1ceb1792d640419f → 후속 반증 예제 fae61f2ef489ca69dcb1ecf2890395447da19e5e. 아래 인수표 AC-01~12는 개발자 자체 검증 통과다. W03~06 구현, W07 본평가와 반증, W08 승인된 로컬 기능 시험을 수행했다. 업무별 미확정 요건과 독립 인수는 남아 있다.
