@@ -1,0 +1,86 @@
+"""Independent projection audit. The frozen table is transcribed as bytes."""
+from itertools import combinations, product
+
+from .contracts import canonical, digest, require
+from .matrix import matrix
+
+GOLD = {
+    "G": bytes.fromhex("00 8e 4d 2b 17 78 b4 f3"),
+    "R": bytes.fromhex("00 8e 4d 2b 17 3c c3 f0"),
+    "M": bytes.fromhex("00 8c 4b 27 1d 3a d6 f1"),
+}
+
+
+def restore(request):
+    names, guess = request["variables"], request["hypothesis"]
+    columns = sorted(range(8), key=lambda i: names[i] not in guess)
+    origin = [guess.get(n, b) for n, b in zip(names, request["baseline"])]
+    return [[v ^ ((byte >> (7 - columns.index(i))) & 1)
+             for i, v in enumerate(origin)] for byte in GOLD[request["profile"]]]
+
+
+def reference(names):
+    data, _ = matrix({n: ["0", "1"] for n in names}, [], "pairwise", 1)
+    return [[int(item[n]) for n in names] for item in data]
+
+
+def projections(request, rows, base):
+    names, guess = request["variables"], request["hypothesis"]
+    result = {}
+    for k in range(2, min(len(names), 5) + 1):
+        sizes, gained, lost = [], [], []
+        for axes in combinations(range(len(names)), k):
+            def patterns(table):
+                return {"".join(str(row[i]) for i in axes) for row in table}
+            new, old = patterns(rows), patterns(base)
+            sizes.append(len(new))
+            prefix = "".join(map(str, axes)) + ":"
+            gained.extend(prefix + x for x in sorted(new - old))
+            lost.extend(prefix + x for x in sorted(old - new))
+        result[str(k)] = dict(count=sum(sizes), minimum=min(sizes), gained=gained, lost=lost)
+    active = [i for i, n in enumerate(names) if n in guess]
+    seen = {tuple(row[i] for i in active) for row in rows}
+    gaps = [[] for _ in range(len(active)+1)]
+    if active:
+        for p in product(range(2), repeat=len(active)):
+            if p not in seen:
+                d = sum(v != guess[names[i]] for i, v in zip(active, p))
+                gaps[d].append("".join(map(str, p)))
+    return dict(patterns=result, gaps=gaps, missing=[r for r in request["required_rows"] if r not in rows])
+
+
+def check_rows(rows, expected):
+    require(type(rows) is list, "expected row list")
+    actual, goal = list(map(canonical, rows)), list(map(canonical, expected))
+    issues = []
+    if len(set(actual)) != len(rows):
+        issues.append("duplicate")
+    if actual != goal:
+        issues.append("order" if sorted(actual) == sorted(goal) else "membership")
+    return dict(issues=issues, positions=[i+1 for i in range(max(len(actual), len(goal)))
+                                         if actual[i:i+1] != goal[i:i+1]])
+
+
+def audit(request, submitted):
+    # Planning metadata is regenerated; never select the branch from submitted fields.
+    from .coverage_design import design
+    expected = design(request)
+    require(type(submitted) is dict, "expected plan object")
+    rows = expected["rows"]
+    if expected["method"] in GOLD and expected["status"] == "READY":
+        rows = restore(request)
+    errors = check_rows(submitted.get("rows", []), rows)
+    coverage = projections(request, rows, reference(request["variables"]))
+    require(coverage == expected["coverage"], "planner projection mismatch")
+    require(len(rows) <= request["search_budget"], "over budget")
+    if rows:
+        require(not coverage["missing"], "missing pin")
+        if len(request["variables"]) == 8:
+            require(coverage["patterns"]["2"]["count"] == 112, "pair loss")
+    fields = sorted(k for k in submitted.keys() | expected.keys()
+                    if k not in submitted or k not in expected or
+                    canonical(submitted[k]) != canonical(expected[k]))
+    if digest({k: v for k, v in submitted.items() if k != "design_id"}) != submitted.get("design_id"):
+        errors["issues"].append("fingerprint")
+    return dict(errors, fields=fields, verified=not fields and not errors["issues"],
+                design_id=expected["design_id"], coverage=coverage)
