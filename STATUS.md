@@ -1,3 +1,18 @@
+## V2 검증 재개 · 2026-12-25 KST
+
+`feature/coverage-preserving-probes` · 시작 e13f8a098ecad2b18bdb12a25ee405836cd1e053 · 실행 코드 d9a33d571602639414b8cbfc1ceb1792d640419f. [사용법](docs/COVERAGE.md) · [최초 작업 지시](CODEX_START.md). 아래 과거 이력의 NOT_RUN은 당시 상태다.
+
+| 단계 | 확인한 동작 | 재현 및 근거 |
+|---|---|---|
+| W03·W04 | AC-01~05 자체 통과 | `python -m unittest tests.test_coverage_audit tests.test_coverage_design`. 3,360개 변환, 쌍 112, C4 539/537/538. 비트·요약·지문 동시 변조 거절, 중복과 순서 구분. 가설 누락 시 BASE 복귀, 7회 HOLD와 빈 행. CLI 0/1/2/3 확인. |
+| W05 | AC-06~08 자체 통과 | `python -m unittest tests.test_coverage_replay`. 누락 시 7회 및 범위 감소, 미지 명세 미판정, 변경 재현 10회 UNSTABLE, 기대만 변경한 관측 거절. [합성 실행](docs/COVERAGE.md)은 8+2+2회 HOLD, 수정판 신규 8회 PASS. 첫 위반 재현, 나머지 2건 후보, 최소성 미확인. |
+| W06 | AC-09~10 자체 통과 | `python -m unittest tests.test_feasible_pairs`. 9노드 한 해 UNKNOWN. 1노드 핀 미확정, 위반 핀 보류, 모순, signed 110/2/0과 256행 대조. |
+| W07 | AC-11 자체 통과 | `python -m unittest tests.test_coverage_study`. G 거리 2와 R 거리 3의 전부 미탐, M은 각각 1/6·1/4. 4열 최솟값 6→5. 사전 등록 4fd9ebbe49610785b3e2ac7ebf480e6ebf0a49c2, 본시험 b10a2055b0e383e4abdd34e90beb61835b1ad03e. |
+| W08 | 로컬 기능 경로 검증 수행 | 승인 범위의 사본과 합성 입력만 사용했다. 별도 근거와 미확정 항목은 비공개 인계본에서 확인한다. 독립 업무 라벨·현장 성능·공식 인수는 미확인이다. |
+| 회귀 | AC-12 검증 이력 | [설계 §8](docs/QE_V2_FINAL.md#acceptance)의 기존 명령 전체. 원본 사본에서 433건, 본시험 코드에서 448건 통과. demo r4 HOLD 27/39 → r5 PASS 39/39. SQLite by-event 16/16. |
+
+처음 회귀 중 파일 변경으로 기존 지문 검사가 3건 중단됐다. 시작 커밋과 각 실행 코드를 분리한 새 작업 트리에서 재실행했다. W05 테스트는 v1의 check. 접두사와 확인 한도에서 남는 1회를 바로잡았다. 확인 두 회를 확보하지 못하면 새 재현을 시작하지 않는다. 분류가 다른 불일치까지 축소하던 위험은 failure_kind 회귀로 차단했다. 별도 순서 복원과 BASE 복귀 검사를 보강했다. 독립 감사 NOT_RUN, 공식 인수 UNASSESSED, 출시 HOLD. 기존 정책과 중단된 이전 연구를 유지한다.
+
 # 검증 상태 · 2026-12-25 KST
 
 > **V2 인계 시점** · [실행 인계서](CODEX_START.md) 등록. QE-W03~W08 구현과 인수는 NOT_RUN이다. 이후 실측 기록을 이 항목 위에 추가한다.

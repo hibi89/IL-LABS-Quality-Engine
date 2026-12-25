@@ -8,7 +8,13 @@
 
 **[최종 설계도 열기](docs/QE_V2_FINAL.md)** · [구현 순서](docs/QE_V2_FINAL.md#build) · [인수 시험 12개](docs/QE_V2_FINAL.md#acceptance) · [표 검산](docs/QE_V2_FINAL.md#audit)
 
-설계 단계에서 세 계획의 3,360가지 변환을 검산했다. 아래 명령은 기존 엔진에서 실행할 수 있다. V2 계획기 구현과 제품 시험은 남아 있다.
+[V2 실행법과 결과 읽기](docs/COVERAGE.md) · [검증 상태](STATUS.md). 기본 정책은 7단계다. 새 계획기는 명시적으로 선택한다. 아래 예제는 가설을 포함한 여덟 입력을 검산하고 동일한 합성 명세로 오류판과 수정판을 비교한다.
+
+```powershell
+python -m quality_engine design examples/coverage_flags.json --out runs/design-01
+python -m quality_engine audit-design examples/coverage_flags.json runs/design-01/plan.json --out runs/audit-01
+python -m examples.coverage_replay examples/coverage_flags.json runs/design-01/plan.json --out runs/replay-01
+```
 
 ## 실험 브랜치 · 다른 정답과 충돌 조건 찾기
 

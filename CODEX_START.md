@@ -1,5 +1,7 @@
 # QE V2 · Codex 개발 인계서
 
+> **실행 후 재개** · 이 문서 아래는 최초 작업 지시다. 현재 결과는 [STATUS](STATUS.md)와 [HANDOFF](HANDOFF.md) 맨 위에서 확인한다. [V2 사용법](docs/COVERAGE.md)
+
 **실행 대상** [hibi89/IL-LABS-Quality-Engine](https://github.com/hibi89/IL-LABS-Quality-Engine/tree/feature/coverage-preserving-probes) · `feature/coverage-preserving-probes` · 2026-12-25 KST
 
 **도착점** 사용자가 로컬에서 시험 계획을 만들고, 검산한 입력을 실행하고, 재현된 반례와 미확인 범위를 확인할 수 있는 선택형 V2 기능을 납품한다. 기존 CLI와 기본 정책은 유지한다. [설계](docs/QE_V2_FINAL.md) · [인수 12건](docs/QE_V2_FINAL.md#acceptance) · [기존 평가 계약](BENCHMARK.md) · [실험 원장](EXPERIMENT_REGISTRY.md)
