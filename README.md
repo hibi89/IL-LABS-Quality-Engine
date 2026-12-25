@@ -1,5 +1,13 @@
 # IL LABS Quality Engine
 
+## V2 · 제한된 시험 횟수로 더 많은 조건을 확인하는 방법
+
+[![8회 시험에서 세 가지 계획이 확인하는 네 조건의 조합과 공백](docs/qe-v2-coverage.svg)](docs/QE_V2_FINAL.md)
+
+**[최종 설계도 열기](docs/QE_V2_FINAL.md)** · [구현 순서](docs/QE_V2_FINAL.md#build) · [인수 시험 12개](docs/QE_V2_FINAL.md#acceptance) · [표 검산](docs/QE_V2_FINAL.md#audit)
+
+설계 단계에서 세 계획의 3,360가지 변환을 검산했다. 아래 명령은 기존 엔진에서 실행할 수 있다. V2 계획기 구현과 제품 시험은 남아 있다.
+
 ## 실험 브랜치 · 다른 정답과 충돌 조건 찾기
 
 [실행법과 실패 사례](docs/WITNESS.md) · [정산 예제](examples/witness_orders.json) · [정책 예제](examples/witness_policy.json)

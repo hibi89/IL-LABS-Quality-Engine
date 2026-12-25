@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-labelledby="title desc">
+<title id="title">가설과 실제 조건이 다를 때 세 시험 계획이 다루는 범위</title>
+<desc id="desc">8회 시험에서 G, R, M은 두 변수의 값 쌍 112개를 모두 확인한다. 의심한 네 축에서 G는 두 값이 다른 경우를, R은 세 값이 다른 경우를 놓친다. M은 모든 거리에서 한 패턴 이상 포함한다.</desc>
+<rect width="1200" height="540" rx="20" fill="#0a192c"/>
+<g font-family="Noto Sans CJK KR, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
+<text x="48" y="49" text-anchor="start" font-weight="700" fill="#5ce6d1" font-size="17">IL LABS    /    QUALITY ENGINE     +     V2</text>
+<text x="1150" y="49" text-anchor="end" font-weight="600" fill="#acc4dc" font-size="16">DESIGN    02.0     /     2026.12</text>
+<text x="46" y="108" text-anchor="start" font-weight="700" fill="#ffffff" font-size="40">8번의 시험으로 가설의 빈틈을 찾는 법</text>
+<text x="48" y="150" text-anchor="start" font-weight="500" fill="#acc4dc" font-size="21">세 계획 모두 두 변수의 값 쌍 112개를 채운다. 네 변수의 조합에서 차이가 드러난다.</text>
+<text x="218.0" y="212" text-anchor="middle" font-weight="600" fill="#acc4dc" font-size="17">일치</text>
+<path d="M194 227H242" stroke="#41617e" stroke-width="2"/>
+<text x="373.0" y="212" text-anchor="middle" font-weight="600" fill="#acc4dc" font-size="17">1개 다름</text>
+<path d="M268 227H478" stroke="#41617e" stroke-width="2"/>
+<text x="663.0" y="212" text-anchor="middle" font-weight="600" fill="#acc4dc" font-size="17">2개 다름</text>
+<path d="M504 227H822" stroke="#41617e" stroke-width="2"/>
+<text x="953.0" y="212" text-anchor="middle" font-weight="600" fill="#acc4dc" font-size="17">3개 다름</text>
+<path d="M848 227H1058" stroke="#41617e" stroke-width="2"/>
+<text x="1108.0" y="212" text-anchor="middle" font-weight="600" fill="#acc4dc" font-size="17">4개</text>
+<path d="M1084 227H1132" stroke="#41617e" stroke-width="2"/>
+<text x="218" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0000</text>
+<text x="292" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0001</text>
+<text x="346" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0010</text>
+<text x="400" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0100</text>
+<text x="454" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1000</text>
+<text x="528" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0011</text>
+<text x="582" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0101</text>
+<text x="636" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0110</text>
+<text x="690" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1001</text>
+<text x="744" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1010</text>
+<text x="798" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1100</text>
+<text x="872" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">0111</text>
+<text x="926" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1011</text>
+<text x="980" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1101</text>
+<text x="1034" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1110</text>
+<text x="1108" y="255" text-anchor="middle" font-weight="400" fill="#acc4dc" font-size="15">1111</text>
+<text x="48" y="305" text-anchor="start" font-weight="700" fill="#8ab8ff" font-size="20">G   전체 우선</text>
+<rect x="196" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M210 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="270" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M284 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="324" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M338 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="378" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M392 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="432" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M446 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="506" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M524 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="560" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M578 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="614" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M632 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="668" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M686 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="722" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M740 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="776" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M794 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="850" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M864 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="904" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M918 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="958" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M976 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="1012" y="276" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M1030 296h8" stroke="#627f99" stroke-width="2"/>
+<rect x="1086" y="276" width="44" height="41" rx="7" fill="#8ab8ff"/>
+<path d="M1100 296l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<text x="48" y="362" text-anchor="start" font-weight="700" fill="#ffbc7c" font-size="20">R   2개 보완</text>
+<rect x="196" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M210 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="270" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M284 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="324" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M338 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="378" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M392 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="432" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M446 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="506" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M520 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="560" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M578 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="614" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M632 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="668" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M686 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="722" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M740 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="776" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M790 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="850" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M868 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="904" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M922 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="958" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M976 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="1012" y="333" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M1030 353h8" stroke="#627f99" stroke-width="2"/>
+<rect x="1086" y="333" width="44" height="41" rx="7" fill="#ffbc7c"/>
+<path d="M1100 353l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<text x="48" y="419" text-anchor="start" font-weight="700" fill="#5ce6d1" font-size="20">M   거리 분산</text>
+<rect x="196" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M210 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="270" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M284 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="324" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M338 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="378" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M392 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="432" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M446 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="506" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M520 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="560" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M578 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="614" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M632 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="668" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M686 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="722" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M740 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="776" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M794 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="850" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M868 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="904" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M922 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="958" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M972 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<rect x="1012" y="390" width="44" height="41" rx="7" fill="#1c334c"/>
+<path d="M1030 410h8" stroke="#627f99" stroke-width="2"/>
+<rect x="1086" y="390" width="44" height="41" rx="7" fill="#5ce6d1"/>
+<path d="M1100 410l6 6 11 -12" stroke="#081b31" stroke-width="3" fill="none"/>
+<path d="M48 460H1152" stroke="#34506b"/>
+<text x="48" y="504" text-anchor="start" font-weight="500" fill="#acc4dc" font-size="19">0은 가설과 같은 값, 1은 반대 값</text>
+<text x="1152" y="504" text-anchor="end" font-weight="500" fill="#acc4dc" font-size="19">✓  계획에 포함된 패턴      /      −  시험하지 않는 패턴</text>
+</g></svg>

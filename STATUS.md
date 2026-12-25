@@ -1,5 +1,9 @@
 # 검증 상태 · 2026-12-25 KST
 
+## V2 설계 동결 · 2026-12-25 KST
+
+[최종 설계도](docs/QE_V2_FINAL.md) · 설계 기준 9be319e28d8bd287688f875c33537afb62bafeae. 작성자 검산으로 3,360개 표 변환 확인. 기존 엔진 compileall, demo, 회귀 433/433 통과. QE-W03~08은 설계 항목이며 구현·실제품·독립 인수는 NOT_RUN이다.
+
 ## feature/constraint-witness · 2026-12-25 KST
 
 QE-W01·W02 [구현 98bba28](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/98bba28e939c6328fd94f42ca41c1308d5e6c133). Linux Python 3.12.16·3.13.5 각 433/433 자체 검사 통과. 3.12에서 compileall, 기존 demo r4 HOLD 27/39 → r5 PASS 39/39, 메모리 SQLite by-event 16/16 재현. [합성 결과와 한계](docs/WITNESS.md). Python 3.11·Windows·실제품·독립 감사·외부 CI·배포 NOT_RUN. 공식률 UNASSESSED. 아래는 기존 분기의 이력이다.
