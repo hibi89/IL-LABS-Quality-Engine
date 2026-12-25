@@ -1,8 +1,10 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-## 재개 2차 · 복원 시점과 두 축의 거절 조건
+## 2차 중지 · 2026-12-25 09:20 KST
 
-[실행 코드 0801c58](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/0801c584a934b32a0ad4aed65dc12e442a4233e8)의 전체 검사 415개와 SQLite 16건이 통과했다. [독립 수치 검산](docs/REFERENCE.md), [행과 이력의 복원](docs/RECOVERY.md), [거절 조건의 추정](docs/DOMAIN.md)까지 실험 31개를 원자료에서 다시 집계했다. QE17-013과 QE15-017은 [사전 계획](EXPERIMENT_REGISTRY.md)대로 검증한다. 실행 코드 동결 전 독립 평가군을 열지 않는다. 아래는 앞선 검증 이력이다.
+사용자 요청으로 개발과 실행을 멈췄다. 예약·자동 재개 없음. 검증된 실행 코드는 [5b0795a](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/5b0795af00c51720cbb3f9670c1a84d79d7636e7)이며 회귀 423개 및 SQLite 16건이 통과했다. 그 직전 실험 31개를 재집계했다. [독립 수치 검산](docs/REFERENCE.md), [실제 디스크 복원](docs/RECOVERY.md), [동시 변경](docs/OVERLAP.md), [거절 조건 추정](docs/DOMAIN.md), [현재 판본](docs/CURRENT.md)을 참조한다.
+
+QE17-013의 합성 본 시험은 도중에 멈췄다. 완료된 결과로 인용하지 않는다. QE15-017은 로컬 미커밋 초안으로 보존했다. quality_engine/capacity.py, admission.py, campaign.py, exchange.py 및 examples/capacity_study.py, domain_study.py, pair_domain.py를 대조한다. 예전 검증 수치는 초안에 적용할 수 없다. 다음 단계는 [재개 순서](NEXT_ACTIONS.md)를 참조한다. 독립 검수 미실시, 공식 인수 미판정, 상용화 보류. 아래는 이전 동결·검증 이력이다.
 
 
 ## 재개 2차 · 전수 블록과 겹치는 수정
