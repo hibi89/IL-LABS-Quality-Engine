@@ -21,7 +21,9 @@ from .reference import Reference
 from .sampling import sample
 from .sequential import sequential_screen
 
-POLICIES = ('legacy7','sequential10','window11','projection15','diverse15','hull15','transfer18','serial15','group15','round15','cyclic15','neighbor15','census15','confirm15','eligible15','admission15','projected15')
+POLICIES = ('legacy7','sequential10','window11','projection15','diverse15','hull15','transfer18',
+            'serial15','group15','round15','cyclic15','neighbor15','census15','confirm15',
+            'eligible15','admission15','projected15','balanced')
 
 
 @dataclass(frozen=True)
@@ -180,6 +182,9 @@ def _policy(observe, designs, spec, adapter):
     p = r['policy']
     if p=='legacy7':
         return schedule(observe,n,d,limit,seed)
+    if p=='balanced':
+        from .coverage_screen import screen
+        return screen(observe,n,d,limit,seed)
     if p=='sequential10':
         return sequential_screen(observe,designs,d,limit,seed,adapter.profiles,
                                  compare=lambda j,m:observe(j,m,comparison=True))
