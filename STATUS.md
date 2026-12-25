@@ -1,3 +1,18 @@
+## 후속 인수 근거 · 2026-12-25 KST · feature/coverage-preserving-probes
+
+실행 엔진 cfa5fc7f110f4f89222521b011ad7513ffb00b04. W03~W06은 선택형 확장, 파일 교환, 기록 재검산과 제약 복구를 포함한다. W07의 [추가 반증](docs/QE-W07-followup.md)과 W08의 비공개 로컬 재실행은 평가 범위를 구분했다. 독립 인수와 기본 정책 변경은 보류다.
+
+| 항목 | 판정 | 추가 근거 |
+|---|---|---|
+| AC-01~03 | 자체 통과 | 기존 3,360가지 외에 5개 크기의 변환 5,600가지 및 잘못된 표를 tests.test_coverage_extension에서 대조 |
+| AC-04~05 | 자체 통과 | 기존 요청을 증액하지 않으며 HOLD에서 파일 교환과 실행을 차단. 단독 변화 필수 행 8개는 8회 HOLD, 9회 READY, 기준 행까지 고정하면 10회 READY. 256개 원점에서 112쌍 확인 |
+| AC-06~08 | 자체 통과 | tests.test_coverage_evidence 및 tests.test_coverage_replay. 호출자가 행을 바꾼 경우, 가변 기대값 재사용, 충돌하는 오류 축소, 중복·변경·누락된 증거 재현 후 수정. 저장된 발견·비용·경로 변조 거절 |
+| AC-09~10 | 자체 통과 | tests.test_feasible_pairs. 필수 행이 있는 6회에서 단일 교체가 실패하던 경우를 복구하고 예산 부족은 UNKNOWN 유지. 부호·동치·반대 열 및 불가능한 필수 행 대조 |
+| AC-11 | 자체 통과 | 기존 실패군 유지. 별도 12·16행의 축 대체 하한 동시 충족 기각. W07E 산술 대조에서 잘못된 기준으로 50% 오탐 재현 |
+| AC-12 | 자체 통과 | CPython 3.11.9와 3.13.17 각각 고정 사본 compileall 및 전체 473건 통과. demo 9개, SQLite 5개, witness_study와 probe_study 각 1개 파일이 e13f8a0과 바이트 단위 일치. 이후 추가된 합성 대조 1건도 두 버전에서 각각 통과 |
+
+전체 명령은 [설계 §8](docs/QE_V2_FINAL.md#acceptance)과 [실행 안내](docs/COVERAGE.md)에 있다. 272c2dbd8afd506b11be29fbb7cbfda1fbbe1550의 추가 검사는 `python -m unittest tests.test_coverage_controls`다. 배포용 오프라인 사본의 두 Python 버전에서 같은 design/1 계획 파일을 생성했다. CLI 실행·재검산·파일 교환·R17·balanced를 확인했다. 다음은 사전 정의된 업무 근거의 독립 확인이다. 선행 이력의 실험 단계와 결과는 아래에 보존했다.
+
 ## 검증 결과 · 2026-12-25 KST · feature/coverage-preserving-probes
 
 시작 e13f8a098ecad2b18bdb12a25ee405836cd1e053 → 제품 연결 및 엔진 d9a33d571602639414b8cbfc1ceb1792d640419f → 후속 반증 예제 fae61f2ef489ca69dcb1ecf2890395447da19e5e. 아래 인수표 AC-01~12는 개발자 자체 검증 통과다. W03~06 구현, W07 본평가와 반증, W08 승인된 로컬 기능 시험을 수행했다. 업무별 미확정 요건과 독립 인수는 남아 있다.

@@ -1,5 +1,11 @@
 # 시험 계약 v1
 
+## 이진 시험과의 연결
+
+coverage-plan/2는 추가 행을 명시한 독립 8축 계획에만 사용하며 design/2와 짝을 이룬다. 두 계획 버전은 동일한 검산 절차와 v1 작업 파일을 사용한다. coverage-expect/1의 필수 키는 schema, project, variables, requirement, oracle_version, initial_state, cases다. cases의 각 항목에는 변수 순서의 row와 JSON 값 expect가 필요하다. [기대값 예제](../examples/coverage_answers.json)와 [파일 교환 절차](COVERAGE.md)를 참고한다.
+
+검수자는 요청과 설계 및 근거 판본·상태를 확인하고 계약 전체에서 작업을 다시 만든다. 근거 없는 탐색 작업은 판정 작업과 다른 ID를 쓴다. 같은 입력이라도 판본이나 명세가 바뀌면 다시 실행한다. 새 코드는 이전 설계의 지문을 그대로 인수하지 않는다. 기존 v1 생성 규칙과 CLI는 유지한다.
+
 별도 선택형 [이진 계획과 검산](COVERAGE.md)은 coverage-plan/1을 design/1로 변환한다. 제약과 필수 행은 여덟 축에서만 지원한다. 원래 v1 계획과 관측 형식은 그대로 사용한다. 새 요청과 기대 출처가 달라지면 새 검사를 만들고 다시 관측한다.
 
 ## 선택형 입력 탐색 계약

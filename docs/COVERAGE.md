@@ -88,6 +88,13 @@ verify는 제품을 호출하지 않는다. 사용자가 고정한 계약과 관
 
 ## 선택형 추가 계획과 여러 블록
 
+한 항목의 영향이 다른 변경으로 가려지는 경우 [단독 변화 9행 예제](coverage_one_axis.json)를 쓸 수 있다. 8개 축을 하나씩 켠 필수 행은 어느 쌍에서도 11을 포함하지 않는다. 아홉 번째에 모든 축을 함께 켜면 112쌍을 채운다. 이 필수 행 조건에서 8회는 보류다. 반대로 두 축이 켜지고 다른 한 축은 꺼져야 하는 오류를 이 표로는 전혀 볼 수 없다. 기준 입력 자체도 필요하면 0행을 필수 행에 추가하고 10회로 명시한다.
+
+```powershell
+python -m quality_engine design docs/coverage_one_axis.json --out runs/one-axis
+python -m quality_engine audit-design docs/coverage_one_axis.json runs/one-axis/plan.json --out runs/one-axis-review
+```
+
 ```powershell
 python -m quality_engine design examples/coverage_robust.json --out runs/robust-01
 python -m quality_engine audit-design examples/coverage_robust.json runs/robust-01/plan.json --out runs/robust-review

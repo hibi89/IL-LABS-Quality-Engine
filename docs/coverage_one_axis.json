@@ -1,0 +1,23 @@
+{
+  "schema": "coverage-plan/1",
+  "id": "one-axis-01",
+  "variables": ["A","B","C","D","E","F","G","H"],
+  "baseline": [0,0,0,0,0,0,0,0],
+  "hypothesis": {},
+  "source": "none",
+  "profile": "BASE",
+  "search_budget": 9,
+  "confirmation_budget": 0,
+  "rules": [],
+  "required_rows": [
+    [1,0,0,0,0,0,0,0],
+    [0,1,0,0,0,0,0,0],
+    [0,0,1,0,0,0,0,0],
+    [0,0,0,1,0,0,0,0],
+    [0,0,0,0,1,0,0,0],
+    [0,0,0,0,0,1,0,0],
+    [0,0,0,0,0,0,1,0],
+    [0,0,0,0,0,0,0,1]
+  ],
+  "seed": 251225
+}
