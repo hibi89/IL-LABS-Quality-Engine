@@ -1,5 +1,9 @@
 # 시험 계약 v1
 
+## 선택형 입력 탐색 계약
+
+[입력과 결과 필드](WITNESS.md) 참조. witness/1 → witness-result/1, probe/1 → probe-result/1은 별도 파일이다. application_check는 NOT_RUN으로 유지한다. replay_spec은 별도로 제공한 기대 함수와 모델 지문으로 기존 v1 검사를 만든다. 모델 또는 기대값 변경 시 관측을 새로 수집한다. 기존 v1 형식은 유지한다.
+
 ## 파일 흐름
 
 ```mermaid

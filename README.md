@@ -1,5 +1,17 @@
 # IL LABS Quality Engine
 
+## 실험 브랜치 · 다른 정답과 충돌 조건 찾기
+
+[실행법과 실패 사례](docs/WITNESS.md) · [정산 예제](examples/witness_orders.json) · [정책 예제](examples/witness_policy.json)
+
+```powershell
+python -m quality_engine witness examples/witness_orders.json --out runs/orders
+python -m quality_engine witness examples/witness_policy.json --out runs/policy
+python -m quality_engine probe examples/probe_flags.json --out runs/flags
+```
+
+같은 100을 만드는 두 거래 조합, 함께 성립할 수 없는 다섯 조건, 한 조건을 잘못 추정했을 때의 대안 입력을 확인한다. 실제 제품 판정과 분리한 선택형 기능이다.
+
 [Persistent 개발 시작](START_HERE.md) · [최종설계](MASTER_PLAN.md) · [다음 작업](NEXT_ACTIONS.md)
 
 [독립 문서로 공통 오답 대조하기](docs/REFERENCE.md) · [중단 후 저장 상태 확인하기](docs/RECOVERY.md) · [분포 변화와 오경고 확인하기](docs/DRIFT.md)

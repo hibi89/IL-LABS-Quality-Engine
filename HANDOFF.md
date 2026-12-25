@@ -1,5 +1,9 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
+## 별도 실험 feature/constraint-witness · 2026-12-25 KST
+
+분기 기준 df2e2ec191935e80de5779d5b0477867b98e7fc1, 검증한 코드 98bba28e939c6328fd94f42ca41c1308d5e6c133. [재현 명령](docs/WITNESS.md)과 [검사 결과](STATUS.md)를 확인한다. QE-W01/W02는 선택형이며 기존 중지 과제·기본 정책은 그대로다. 다음 검증은 고정된 독립 명세에서 사전 가설을 잠그고 실제 조건을 가린 채 동일 호출 예산과 쌍 보완 비용을 비교한다. 합성 사례까지 시험했다. 제품별 원본·어댑터·관측은 저장소 밖에 둔다.
+
 ## 2차 중지 · 2026-12-25 09:20 KST
 
 사용자 요청으로 개발과 실행을 멈췄다. 예약·자동 재개 없음. 검증된 실행 코드는 [5b0795a](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/5b0795af00c51720cbb3f9670c1a84d79d7636e7)이며 회귀 423개 및 SQLite 16건이 통과했다. 그 직전 실험 31개를 재집계했다. [독립 수치 검산](docs/REFERENCE.md), [실제 디스크 복원](docs/RECOVERY.md), [동시 변경](docs/OVERLAP.md), [거절 조건 추정](docs/DOMAIN.md), [현재 판본](docs/CURRENT.md)을 참조한다.

@@ -1,5 +1,9 @@
 # 검증 상태 · 2026-12-25 KST
 
+## feature/constraint-witness · 2026-12-25 KST
+
+QE-W01·W02 [구현 98bba28](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/98bba28e939c6328fd94f42ca41c1308d5e6c133). Linux Python 3.12.16·3.13.5 각 433/433 자체 검사 통과. 3.12에서 compileall, 기존 demo r4 HOLD 27/39 → r5 PASS 39/39, 메모리 SQLite by-event 16/16 재현. [합성 결과와 한계](docs/WITNESS.md). Python 3.11·Windows·실제품·독립 감사·외부 CI·배포 NOT_RUN. 공식률 UNASSESSED. 아래는 기존 분기의 이력이다.
+
 ## 2차 중지 · 재개 전 확인
 
 실행 코드 5b0795a에서 회귀 423개와 SQLite 16건 통과. 31개 실험 집계 완료. [디스크 복원](docs/RECOVERY.md)의 결함 900개를 합계로 300개, 시점과 이력을 포함해 900개 검출했다. [두 축 조건](docs/DOMAIN.md)에서 480회 유효 복수 평균은 66.53%다. 336회 한 점 손실과 [표시 없는 변화](docs/CURRENT.md)의 오탐 문제가 남았다. 추가 경보 본 시험과 후속 탐색 정책은 미완료다. 자체 시험이며 독립 검수와 상용 승인은 없다.
