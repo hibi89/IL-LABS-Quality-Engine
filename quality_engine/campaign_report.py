@@ -298,6 +298,17 @@ def render(report):
         unclear = sum(item!='PASS' for item in baseline)
         if unclear:
             note += f' 기준 입력 {len(baseline)}건 중 {unclear}건도 명세 일치를 확인하지 못했습니다.'
+    decision = report.get('decision') or {}
+    if report.get('policy')=='auto' and decision.get('policy')=='auto':
+        checked = len(decision['baseline_checks'])
+        isolated = len(decision['isolated_blocks'])
+        detail += ('<section><h2>자동 검사 전략</h2>'
+                   f'<p>같은 범주가 반복돼 기준 입력을 다시 확인한 블록 {checked}개 · '
+                   f'기준 응답이 달라 단독 변화를 우선하도록 선택한 블록 {isolated}개</p>'
+                   f'<p>희귀 오류 집중 탐색 {safe(decision["deep_calls"])}회 · '
+                   f'두 번째 오류 탐색 {safe(decision["second_calls"])}회</p>'
+                   '<small>표시된 호출은 전체 예산에 포함됩니다. 예외 관측은 검토 대상이며 '
+                   '결함 확인에는 별도 기대값이 필요합니다.</small></section>')
     return f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>검증 기록 · {safe(report['run_id'])}</title>

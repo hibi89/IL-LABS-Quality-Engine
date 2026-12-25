@@ -6,6 +6,7 @@ from dataclasses import replace
 from examples.offline import respond
 from examples.auto_study import GRID,trial,validate
 from quality_engine.campaign import audit
+from quality_engine.campaign_report import render
 from quality_engine.contracts import read
 from quality_engine.coverage_screen import screen
 from quality_engine.exchange import advance
@@ -61,6 +62,7 @@ class Routing(TestCase):
                 audit(request(policy="balanced"),adapter,root/"local",resume=True)
             r=audit(spec,adapter,root/"local",resume=True)
             self.assertEqual(r["decision"]["policy"],"auto")
+            self.assertIn("자동 검사 전략",render(r))
             self.assertEqual(r["counts"]["FAIL"],2)
             self.assertEqual(audit(spec,adapter,root/"local",resume=True),r)
             q=dict(read("examples/exchange.json"),policy="auto")
@@ -71,6 +73,14 @@ class Routing(TestCase):
                 out=advance(q,root/"files",respond(out["job"]))
             self.assertEqual(out["status"],"HOLD")
             self.assertEqual(out["decision"]["policy"],"auto")
+
+    def test_queued_baseline_not_counted_as_observed(self):
+        def probe(j,m):
+            return "ok",[],(bool(m),)
+        r=route(probe,1,8,3)
+        self.assertEqual(r["decision"]["baseline_checks"],[])
+        self.assertEqual(route(probe,1,8,4)["decision"]["baseline_checks"],[0])
+        self.assertEqual(route(probe,1,8,4)["decision"]["isolated_blocks"],[0])
 
     def test_study_guards(self):
         self.assertEqual(len(set(GRID)),336)

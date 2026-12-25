@@ -12,6 +12,7 @@ class _Router:
         self.boundary,self.rare,self.second = boundary,rare,second
         self.samples = {}
         self.checking = set()
+        self.checked = set()
         self.isolated = set()
         self.done = set()
         self.active = None
@@ -19,6 +20,8 @@ class _Router:
     def update(self,j,m,status,summary,queue,used):
         if not self.boundary or self.d<4 or j in self.done:
             return
+        if j in self.checking and m==0:
+            self.checked.add(j)
         if status!="ok":
             self.done.add(j)
             self.samples.pop(j,None)
@@ -67,7 +70,7 @@ def route(observe,n,d,budget,seed=0,*,boundary=True,rare=True,second=True):
     require(all(type(x) is bool for x in (boundary,rare,second)),"invalid routing flags")
     router = _Router(d,seed,boundary,rare,second)
     result = screen(observe,n,d,budget,seed,_router=router)
-    result["decision"].update(policy="auto",baseline_checks=sorted(router.checking),
+    result["decision"].update(policy="auto",baseline_checks=sorted(router.checked),
         isolated_blocks=sorted(router.isolated),deep_calls=result["allocation"].get("deep_search",0),
         second_calls=result["allocation"].get("second_search",0))
     return result
