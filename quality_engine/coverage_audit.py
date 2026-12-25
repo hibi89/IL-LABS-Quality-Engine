@@ -66,11 +66,25 @@ def audit(request, submitted):
     from .coverage_design import design
     expected = design(request)
     require(type(submitted) is dict, "expected plan object")
-    rows = expected["rows"]
-    if expected["method"] in GOLD and expected["status"] == "READY":
-        rows = restore(request)
+    names, hint = request["variables"], request["hypothesis"]
+    baseline = reference(names)
+    if request["rules"] or request["required_rows"]:
+        rows = expected["rows"]
+        require(expected["method"] == "CONSTRAINED", "constraints bypassed")
+    else:
+        fixed = len(names) == 8 and len(hint) == 4 and request["profile"] in GOLD
+        rows = restore(request) if fixed else baseline
+        method = request["profile"] if fixed else "BASE"
+        status = "READY" if method == request["profile"] else "FALLBACK"
+        if len(rows) > request["search_budget"]:
+            status, rows = "HOLD", []
+        mapping = sorted(names, key=lambda n: n not in hint) if fixed else names
+        require((expected["status"], expected["method"], expected["mapping"]) ==
+                (status, method, mapping), "wrong selection")
+    require(canonical(rows) == canonical(expected["rows"]) and
+            len(set(map(canonical, rows))) == len(rows), "planner order or uniqueness mismatch")
     errors = check_rows(submitted.get("rows", []), rows)
-    coverage = projections(request, rows, reference(request["variables"]))
+    coverage = projections(request, rows, baseline)
     require(coverage == expected["coverage"], "planner projection mismatch")
     require(len(rows) <= request["search_budget"], "over budget")
     if expected["method"] == "CONSTRAINED":

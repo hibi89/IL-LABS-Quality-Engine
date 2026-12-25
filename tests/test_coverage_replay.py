@@ -59,3 +59,14 @@ class Replay(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_case(calls.append)
         self.assertFalse(calls)
+
+    def test_keep_different_rules_separate(self):
+        self.q["confirmation_budget"] = 8
+        self.p = design(self.q)
+        r = self.run_case(lambda x: 1 if x["A"] else 2,
+                          failure_kind=lambda x,item: "rule"+str(item["value"]))
+        self.assertEqual(r["findings"]["results"][0]["best"], [1]+[0]*7)
+        self.assertEqual(r["costs"]["retries"], r["costs"]["confirmation"])
+        r = self.run_case(lambda x: 1, repeat=False)
+        self.assertEqual(r["costs"]["calls"],8)
+        self.assertEqual(r["findings"]["results"][0]["status"],"CANDIDATE")

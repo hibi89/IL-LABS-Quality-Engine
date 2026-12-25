@@ -13,7 +13,7 @@ from .plan import build
 
 def execute(q, plan, revision, adapter, expected=None, *, requirement="flags",
             oracle_version=None, source="local", skip=(), repeat=True, rejected=None,
-            state="stateless"):
+            state="stateless", failure_kind=None):
     cpu, wall = time.process_time_ns(), time.perf_counter_ns()
     require(audit(q, plan)["verified"] and plan["status"] != "HOLD", "unapproved plan")
     require(source in ("synthetic", "local"), "invalid source")
@@ -27,7 +27,7 @@ def execute(q, plan, revision, adapter, expected=None, *, requirement="flags",
         tracemalloc.start()
     try:
         files = _run(q, plan, revision, adapter, expected, requirement, oracle_version,
-                     source, set(skip), repeat, rejected, state)
+                     source, set(skip), repeat, rejected, state, failure_kind)
         files["costs"].update(cpu_ns=time.process_time_ns()-cpu, wall_ns=time.perf_counter_ns()-wall,
                               traced_peak_bytes=tracemalloc.get_traced_memory()[1],
                               python=platform.python_version(), system=platform.system())
@@ -37,7 +37,7 @@ def execute(q, plan, revision, adapter, expected=None, *, requirement="flags",
             tracemalloc.stop()
 
 
-def _run(q, design, rev, adapter, oracle, req, version, source, skip, repeat, rejected, state):
+def _run(q, design, rev, adapter, oracle, req, version, source, skip, repeat, rejected, state, failure_kind):
     names, rows = q["variables"], design["rows"]
     require(skip <= set(range(len(rows))), "invalid omitted index")
     binding = dict(design_id=design["design_id"], requirement=req, oracle_version=version,
@@ -82,7 +82,10 @@ def _run(q, design, rev, adapter, oracle, req, version, source, skip, repeat, re
                 used.append(points[i])
             if status == "ACCEPTED":
                 valid.append(points[i])
-            checks.append(dict(row=points[i], actual=item, observation=status,
+            kind = None
+            if failure_kind and detail and detail["status"] == "FAIL":
+                kind = label(failure_kind(deepcopy(job["input"]),deepcopy(item)))
+            checks.append(dict(row=points[i], actual=item, observation=status, kind=kind,
                                expected=cases[i]["expect"] if detail else None,
                                issues=detail["issues"] if detail else [], phase=phase))
         trace.append(dict(jobs=jobs, observations=evidence, checks=checks))
@@ -106,7 +109,7 @@ def _run(q, design, rev, adapter, oracle, req, version, source, skip, repeat, re
         left -= 2
         finding["repeats"] = 2
         def signature(x):
-            return digest([x["expected"], x["observation"], x["issues"],
+            return digest([x["expected"], x["observation"], x["issues"], x["kind"],
                            {k:v for k,v in x["actual"].items() if k != "id"}])
         if any(signature(x) != signature(check) for x in again):
             finding.update(status="UNSTABLE", reason="changed replay")
@@ -128,10 +131,10 @@ def _run(q, design, rev, adapter, oracle, req, version, source, skip, repeat, re
                 probe = batch([trial], "shrink")[0][0]
                 left -= 1
                 finding["path"].append(probe)
-                if probe["issues"] == check["issues"] and probe["observation"] == check["observation"]:
+                if all(probe[k] == check[k] for k in ("issues", "observation", "kind")):
                     current = trial
                     break
-                if probe["observation"] == "ERROR":
+                if probe["observation"] in ("ERROR", "REJECTED"):
                     finding["reason"] = "unresolved shrink probe"
                     break
             else:
@@ -140,6 +143,7 @@ def _run(q, design, rev, adapter, oracle, req, version, source, skip, repeat, re
             if not left or finding["reason"] == "unresolved shrink probe":
                 break
         finding["best"] = current
+    costs["retries"] = costs["confirmation"]  # overlapping metric, not an additional charge
     costs["calls"] = costs["search"] + costs["confirmation"] + costs["shrink"]
     base = reference(names)
     return dict(jobs=trace[0]["jobs"], observations=trace[0]["observations"],
