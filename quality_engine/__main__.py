@@ -56,6 +56,18 @@ def demo():
 
 
 def run(args):
+    if args.command in ("design", "audit-design"):
+        from .coverage_design import design
+        from .coverage_audit import audit
+        q = read(args.spec)
+        creating = args.command == "design"
+        plan = design(q) if creating else read(args.evidence)
+        proof = audit(q, plan)
+        if not proof["verified"]:
+            return {"audit.json": pretty(proof)}, "MISMATCH", 1
+        files = {"coverage.json": pretty(proof["coverage"])}
+        files.update({"plan.json": pretty(plan)} if creating else {"audit.json": pretty(proof)})
+        return files, plan["status"], 3 if plan["status"] == "HOLD" else 0
     if args.command == "probe":
         from .witness import probe_plan
         result = probe_plan(read(args.spec))
@@ -220,7 +232,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser('verify-run',help='check the latest campaign checkpoint without executing it')
     check.add_argument('folder',type=Path)
-    for name, help_text in [('estimate','estimate independent uniform single-point costs'),
+    for name, help_text in [("design", "plan binary inputs"),
+                            ("audit-design", "check a binary plan against the request"),
+                            ('estimate','estimate independent uniform single-point costs'),
                             ("exchange", "request the next local observation without executing software"),
                             ("campaign", "run or resume the trusted offline audit example"),
                             ("demo", "run synthetic regression and repair"),
@@ -279,9 +293,9 @@ def main(argv=None):
             cmd.add_argument("observations", type=Path)
         if name == "witness":
             cmd.add_argument("--nodes", type=int, default=20000)
-        if name in ("probe", "witness", "plan", "check", "quantities", "publication"):
+        if name in ("design", "audit-design", "probe", "witness", "plan", "check", "quantities", "publication"):
             cmd.add_argument("spec", type=Path)
-        if name in ("check", "publication"):
+        if name in ("audit-design", "check", "publication"):
             cmd.add_argument("evidence", type=Path)
         if name == "check":
             cmd.add_argument("--previous", type=Path, help="earlier observations for the same plan")
