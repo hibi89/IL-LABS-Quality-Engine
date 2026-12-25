@@ -54,7 +54,8 @@ def order(d, seed, *, middle=True, flip=False):
 
 
 def screen(observe, n, d, budget, seed=0, *, middle=True, flip=False,
-           reallocate=True, contrasts=True, revisit=True, finish=True, diverse=True):
+           reallocate=True, contrasts=True, revisit=True, finish=True, diverse=True,
+           _router=None):
     """Run exactly budget distinct screen calls. Training and replay are separate."""
     require(type(n) is int and 1<=n<=500 and type(d) is int and 2<=d<=8,
             "expected 1..500 blocks and 2..8 axes")
@@ -113,12 +114,14 @@ def screen(observe, n, d, budget, seed=0, *, middle=True, flip=False,
                 choices,phase = [max(unhit,key=lambda i:len(used[i]))],"finish"
             else:
                 choices,phase = unhit,"unseen"
+            if _router is not None:
+                choices,phase = _router.allocate(choices,phase,used,errors,partial,sparse)
             j = min(choices,key=lambda i:len(used[i]))
             while orders[j][0] in used[j]:
                 orders[j].popleft()
             m = orders[j].popleft()
         used[j].add(m)
-        status, signals, _ = observe(j,m)
+        status, signals, summary = observe(j,m)
         require(type(status) is str and status and not isinstance(signals,(str,bytes)),
                 "invalid screen observation")
         signals = tuple(signals)
@@ -131,6 +134,8 @@ def screen(observe, n, d, budget, seed=0, *, middle=True, flip=False,
             multiple |= len(kinds[j])>1
         elif status != "ok":
             partial.add(j)
+        if _router is not None:
+            _router.update(j,m,status,summary,orders[j],used[j])
         for signal in signals:
             hits.append(dict(block=j,mask=m,signal=signal,complete=False))
         counts[phase] += 1

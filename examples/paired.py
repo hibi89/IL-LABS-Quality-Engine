@@ -28,6 +28,10 @@ ERROR = 'error:Injected'
 def policy(key, observe, designs, d, calls, seed, products):
     n = len(designs)
     args = (observe,n,d,calls,seed)
+    if key in ("auto","auto-no-boundary","auto-no-second","auto-no-rare"):
+        from quality_engine.routing import route
+        return route(*args,boundary=key!="auto-no-boundary",rare=key!="auto-no-rare",
+                     second=key!="auto-no-second")
     if key == '7':
         return schedule(*args)
     if key == '8':

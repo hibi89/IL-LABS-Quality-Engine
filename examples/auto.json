@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "kind": "SOVIA.QA.REQUEST",
+  "payload": {
+    "adapter": "local-quota",
+    "budget": 64,
+    "seed": 812,
+    "policy": "auto"
+  },
+  "checksum": "c4e32969957354c698bbf88baee19642a47f7ea498bd93605fa1e9f72bfcd60f"
+}
