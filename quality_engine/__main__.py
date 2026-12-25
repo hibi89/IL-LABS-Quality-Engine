@@ -56,6 +56,19 @@ def demo():
 
 
 def run(args):
+    if args.command in ("coverage-jobs","coverage-check"):
+        from .coverage_evidence import check, export
+        q,plan = read(args.spec),read(args.plan)
+        expected = read(args.expect) if args.expect else None
+        require(not args.expect or type(expected) is dict,"expected an answer contract")
+        if args.command=="coverage-jobs":
+            result = export(q,plan,expected)
+            message,code = ("READY" if expected else "EXPLORATORY"),0
+        else:
+            result = check(q,plan,read(args.evidence),args.revision,expected)
+            message = result["findings"]["verdict"]
+            code = {"PASS":0,"HOLD":1,"INCONCLUSIVE":3}[message]
+        return {k+".json":pretty(v) for k,v in result.items()},message,code
     if args.command in ("design", "audit-design"):
         from .coverage_design import design
         from .coverage_audit import audit
@@ -234,6 +247,8 @@ def main(argv=None):
     check.add_argument('folder',type=Path)
     for name, help_text in [("design", "plan binary inputs"),
                             ("audit-design", "check a binary plan against the request"),
+                            ("coverage-jobs", "export audited v1 jobs without answers"),
+                            ("coverage-check", "review local v1 observations against a binary plan"),
                             ('estimate','estimate independent uniform single-point costs'),
                             ("exchange", "request the next local observation without executing software"),
                             ("campaign", "run or resume the trusted offline audit example"),
@@ -293,6 +308,13 @@ def main(argv=None):
             cmd.add_argument("observations", type=Path)
         if name == "witness":
             cmd.add_argument("--nodes", type=int, default=20000)
+        if name in ("coverage-jobs","coverage-check"):
+            cmd.add_argument("spec",type=Path)
+            cmd.add_argument("plan",type=Path)
+            cmd.add_argument("--expect",type=Path,help="separate local answer contract")
+            if name=="coverage-check":
+                cmd.add_argument("evidence",type=Path)
+                cmd.add_argument("--revision",required=True)
         if name in ("design", "audit-design", "probe", "witness", "plan", "check", "quantities", "publication"):
             cmd.add_argument("spec", type=Path)
         if name in ("audit-design", "check", "publication"):

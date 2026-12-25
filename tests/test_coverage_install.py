@@ -36,6 +36,13 @@ class OfflineInstall(TestCase):
             run("quality_engine", "design", q, "--out", "d")
             run("quality_engine", "audit-design", q, "d/plan.json", "--out", "a")
             run("examples.coverage_replay", q, "d/plan.json", "--out", "r")
+            run("examples.coverage_replay", q, "d/plan.json", "--verify", "r")
+            expect = ("--expect","examples/coverage_answers.json")
+            run("quality_engine","coverage-jobs",q,"d/plan.json",*expect,"--out","j")
+            self.assertEqual(read(folder/"j/jobs.json"),read(folder/"r/after/jobs.json"))
+            run("quality_engine","coverage-check",q,"d/plan.json","r/after/observations.json",
+                "--revision","after",*expect,"--out","review")
+            self.assertEqual(read(folder/"review/report.json")["verdict"],"PASS")
             self.assertTrue(read(folder/"a/audit.json")["verified"])
             self.assertEqual(read(folder/"r/before/findings.json")["verdict"], "HOLD")
             self.assertEqual(read(folder/"r/after/findings.json")["verdict"], "PASS")
