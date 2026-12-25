@@ -29,7 +29,9 @@ def validate(q):
     for key, lo, hi in [("seed", 0, 2**32-1), ("search_budget", 1, 4096),
                         ("confirmation_budget", 0, 4096)]:
         require(type(q[key]) is int and lo <= q[key] <= hi, "invalid " + key)
-    require(q["rules"] == [] and q["required_rows"] == [], "constraints unsupported")
+    if q["rules"] != [] or q["required_rows"] != []:
+        from .feasible_pairs import validate_constraints
+        validate_constraints(q)
 
 
 @lru_cache(maxsize=32)
@@ -85,7 +87,12 @@ def design(q):
     base = list(map(list, _base(tuple(names))))
     order, rows = names, base
     method, status, reason = q["profile"], "READY", "requested"
-    if method == "BASE":
+    feasibility = None
+    if q["rules"] or q["required_rows"]:
+        from .feasible_pairs import replan
+        rows, reason, feasibility = replan(q)
+        method, status = "CONSTRAINED", "READY" if rows else "HOLD"
+    elif method == "BASE":
         pass
     elif len(names) != 8 or len(h) != 4:
         status, method = "FALLBACK", "BASE"
@@ -99,4 +106,6 @@ def design(q):
                 row_ids=list(map(digest, rows)), coverage=summarize(q, rows, base),
                 excluded={m: reason if m == q["profile"] else "not selected"
                           for m in (*TABLES, "BASE") if m != method})
+    if feasibility:
+        plan.update(feasibility=feasibility, nodes=feasibility["nodes"])
     return dict(plan, design_id=digest(plan))

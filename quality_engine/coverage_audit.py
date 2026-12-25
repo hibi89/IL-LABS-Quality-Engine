@@ -73,9 +73,27 @@ def audit(request, submitted):
     coverage = projections(request, rows, reference(request["variables"]))
     require(coverage == expected["coverage"], "planner projection mismatch")
     require(len(rows) <= request["search_budget"], "over budget")
+    if expected["method"] == "CONSTRAINED":
+        model = expected["feasibility"]
+        valid = []
+        for row in product(range(2), repeat=8):
+            values = dict(zip(request["variables"], row))
+            if all(r["min"] <= sum(values[n]*w for n,w in r["terms"].items()) <= r["max"]
+                   for r in request["rules"]):
+                valid.append(list(row))
+        universe = {f"{i}{j}:{a}{b}" for i,j in combinations(range(8),2)
+                    for a,b in product(range(2),repeat=2)}
+        feasible = {f"{i}{j}:{r[i]}{r[j]}" for r in valid for i,j in combinations(range(8),2)}
+        buckets = [model[k] for k in ("possible", "impossible", "unknown")]
+        require(set().union(*buckets) == universe and sum(map(len,buckets)) == 112 and
+                set(buckets[0]) <= feasible and not feasible.intersection(buckets[1]), "model mismatch")
+        if rows:
+            require(not buckets[2] and all(r in valid for r in rows) and
+                    rows[:len(request["required_rows"])] == request["required_rows"] and
+                    coverage["patterns"]["2"]["count"] == len(feasible), "incomplete constrained plan")
     if rows:
         require(not coverage["missing"], "missing pin")
-        if len(request["variables"]) == 8:
+        if len(request["variables"]) == 8 and expected["method"] != "CONSTRAINED":
             require(coverage["patterns"]["2"]["count"] == 112, "pair loss")
     fields = sorted(k for k in submitted.keys() | expected.keys()
                     if k not in submitted or k not in expected or
