@@ -6,7 +6,7 @@ import sys
 from time import process_time_ns
 
 
-def stop(code):
+def report(code):
     # Direct pipe write survives os._exit; neither Python nor SQLite closes cleanly.
     if sys.platform == 'win32':
         import ctypes
@@ -25,6 +25,10 @@ def stop(code):
         if sys.platform!='darwin':
             peak *= 1024
     print(code,process_time_ns(),peak,flush=True)
+
+
+def stop(code):
+    report(code)
     os._exit(code)
 
 

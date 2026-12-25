@@ -56,6 +56,11 @@ def demo():
 
 
 def run(args):
+    if args.command == 'publication':
+        from .publication import Publication
+        review = Publication(read(args.spec)).review(read(args.evidence))
+        return ({'publication.json':pretty(review)},review['status']+' | '+review['plan']['plan_id'],
+                int(review['status']!='PASS'))
     if args.command == 'quantities':
         from .quantities import derive
         reference,scope = derive(read(args.spec))
@@ -213,6 +218,7 @@ def main(argv=None):
                             ("interaction-plan", "propose multivariable experiments"),
                             ("experiment-plan", "propose single-field experiments without executing them"),
                             ("logic", "check event and snapshot consistency"),
+                            ("publication", "check the live and restored states at a recorded boundary"),
                             ("quantities", "derive a finite reference with explicit decimal units"),
                             ("reference", "reconcile observations with pinned document examples"),
                             ("claims", "compare event claims to optional independent evidence"),
@@ -257,10 +263,11 @@ def main(argv=None):
         if name in ("discover", "context", "logic"):
             cmd.add_argument("training", type=Path)
             cmd.add_argument("observations", type=Path)
-        if name in ("plan", "check", "quantities"):
+        if name in ("plan", "check", "quantities", "publication"):
             cmd.add_argument("spec", type=Path)
-        if name == "check":
+        if name in ("check", "publication"):
             cmd.add_argument("evidence", type=Path)
+        if name == "check":
             cmd.add_argument("--previous", type=Path, help="earlier observations for the same plan")
             cmd.add_argument("--revision", required=True, help="expected final build ID")
         if name == "motion":
