@@ -1,3 +1,11 @@
+## 검증 결과 · 2026-12-25 KST · feature/coverage-preserving-probes
+
+시작 e13f8a098ecad2b18bdb12a25ee405836cd1e053 → 제품 연결 및 엔진 d9a33d571602639414b8cbfc1ceb1792d640419f → 후속 반증 예제 fae61f2ef489ca69dcb1ecf2890395447da19e5e. 아래 인수표 AC-01~12는 개발자 자체 검증 통과다. W03~06 구현, W07 본평가와 반증, W08 승인된 로컬 기능 시험을 수행했다. 업무별 미확정 요건과 독립 인수는 남아 있다.
+
+- AC-12 최종 확인. 고정 사본 CPython 3.11.9에서 compileall, unittest discover -v 449/449 통과. 아래 demo·SQLite 사례와 witness_study·probe_study 결과가 시작 커밋과 파일 단위로 일치했다. CPython 3.13.17은 신규 16건만 통과했다. [신규 세 명령](docs/COVERAGE.md)을 새 사본에서 실행하고 두 계획 파일의 SHA-256 일치를 확인했다.
+- [W07 전체 비교와 기각 근거](docs/QE-W07.md). 150쌍 256군. 혼합 660회에서 7단계 78.533%, M 75.733%. 축 대체 보강은 C4 감소로 기각했다. 7단계 유지, 독립 감사 미실시, 출시 보류.
+- 재개 시 이 브랜치의 최신 HEAD에서 시작한다. 같은 실험은 새 폴더로 분리하고 미완료 반복을 더하지 않는다. 다음 검증은 추가 행의 C4 하한을 고정한 축 대체 실험과 독립 업무 라벨을 확보한 비교다. 과거 중지 과제는 재개하지 않는다.
+
 ## V2 검증 재개 · 2026-12-25 KST
 
 `feature/coverage-preserving-probes` · 시작 e13f8a098ecad2b18bdb12a25ee405836cd1e053 · 실행 코드 d9a33d571602639414b8cbfc1ceb1792d640419f. [사용법](docs/COVERAGE.md) · [최초 작업 지시](CODEX_START.md). 아래 과거 이력의 NOT_RUN은 당시 상태다.
