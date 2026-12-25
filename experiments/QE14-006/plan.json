@@ -1,0 +1,418 @@
+{
+  "schema": 1,
+  "id": "publication",
+  "boundary": "normal",
+  "backup": "891605206c3e1686b59b38416054154ff4a0d918edc3e382185fee0a8d587215",
+  "source": {
+    "point": "ba855587bdcce0c1ed88a08eb1a3c66ec50969ae60d8f5bfa70dc27464a8f513",
+    "meta": {
+      "batch": 1
+    },
+    "complete": true,
+    "rows": [
+      {
+        "key": [
+          "unit",
+          0
+        ],
+        "values": {
+          "quantity": 4957,
+          "approval": false,
+          "history": [
+            9606,
+            9607,
+            4957
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          1
+        ],
+        "values": {
+          "quantity": 9607,
+          "approval": true,
+          "history": [
+            4956,
+            4957,
+            9607
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          2
+        ],
+        "values": {
+          "quantity": 1167,
+          "approval": false,
+          "history": [
+            1166,
+            1167
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          3
+        ],
+        "values": {
+          "quantity": 3343,
+          "approval": true,
+          "history": [
+            3342,
+            3343
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          4
+        ],
+        "values": {
+          "quantity": 6307,
+          "approval": false,
+          "history": [
+            6306,
+            6307
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          5
+        ],
+        "values": {
+          "quantity": 7321,
+          "approval": true,
+          "history": [
+            7320,
+            7321
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          6
+        ],
+        "values": {
+          "quantity": 4154,
+          "approval": false,
+          "history": [
+            4153,
+            4154
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          7
+        ],
+        "values": {
+          "quantity": 6821,
+          "approval": true,
+          "history": [
+            6820,
+            6821
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          8
+        ],
+        "values": {
+          "quantity": 7758,
+          "approval": false,
+          "history": [
+            7757,
+            7758
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          9
+        ],
+        "values": {
+          "quantity": 9241,
+          "approval": true,
+          "history": [
+            9240,
+            9241
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          10
+        ],
+        "values": {
+          "quantity": 9150,
+          "approval": false,
+          "history": [
+            9149,
+            9150
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          11
+        ],
+        "values": {
+          "quantity": 217,
+          "approval": true,
+          "history": [
+            216,
+            217
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          12
+        ],
+        "values": {
+          "quantity": 6440,
+          "approval": false,
+          "history": [
+            6439,
+            6440
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          13
+        ],
+        "values": {
+          "quantity": 4593,
+          "approval": true,
+          "history": [
+            4592,
+            4593
+          ]
+        }
+      }
+    ]
+  },
+  "copy": {
+    "point": "7797bed7bcd4d4a52a1971848f87397996beca774d259daffd12ec7c9109a0fa",
+    "meta": {
+      "batch": 1
+    },
+    "complete": true,
+    "rows": [
+      {
+        "key": [
+          "unit",
+          0
+        ],
+        "values": {
+          "quantity": 9607,
+          "approval": false,
+          "history": [
+            9606,
+            9607
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          1
+        ],
+        "values": {
+          "quantity": 4957,
+          "approval": true,
+          "history": [
+            4956,
+            4957
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          2
+        ],
+        "values": {
+          "quantity": 1167,
+          "approval": false,
+          "history": [
+            1166,
+            1167
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          3
+        ],
+        "values": {
+          "quantity": 3343,
+          "approval": true,
+          "history": [
+            3342,
+            3343
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          4
+        ],
+        "values": {
+          "quantity": 6307,
+          "approval": false,
+          "history": [
+            6306,
+            6307
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          5
+        ],
+        "values": {
+          "quantity": 7321,
+          "approval": true,
+          "history": [
+            7320,
+            7321
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          6
+        ],
+        "values": {
+          "quantity": 4154,
+          "approval": false,
+          "history": [
+            4153,
+            4154
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          7
+        ],
+        "values": {
+          "quantity": 6821,
+          "approval": true,
+          "history": [
+            6820,
+            6821
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          8
+        ],
+        "values": {
+          "quantity": 7758,
+          "approval": false,
+          "history": [
+            7757,
+            7758
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          9
+        ],
+        "values": {
+          "quantity": 9241,
+          "approval": true,
+          "history": [
+            9240,
+            9241
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          10
+        ],
+        "values": {
+          "quantity": 9150,
+          "approval": false,
+          "history": [
+            9149,
+            9150
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          11
+        ],
+        "values": {
+          "quantity": 217,
+          "approval": true,
+          "history": [
+            216,
+            217
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          12
+        ],
+        "values": {
+          "quantity": 6440,
+          "approval": false,
+          "history": [
+            6439,
+            6440
+          ]
+        }
+      },
+      {
+        "key": [
+          "unit",
+          13
+        ],
+        "values": {
+          "quantity": 4593,
+          "approval": true,
+          "history": [
+            4592,
+            4593
+          ]
+        }
+      }
+    ]
+  }
+}

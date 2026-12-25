@@ -243,3 +243,23 @@ if __name__=='__main__':
     directory = ROOT/'QE13-008'
     measurements = list(table(directory/'pairs.csv.gz'))
     print('QE13-008',len(measurements),match(directory/'summary.csv',quantity_summary(measurements)))
+
+    from .pair_domain import FAMILIES as PAIR_FAMILIES,summary as projected_summary,reduced
+    from .replay_admission import reference as original_rankings
+    directory = ROOT/'QE15-016'
+    print('QE15-016','legacy',match(directory/'replay.csv',original_rankings()))
+    for family in PAIR_FAMILIES:
+        source = directory/family
+        measurements = list(table(source/'pairs.csv.gz'))
+        print('QE15-016',family,len(measurements),
+              match(source/'summary.csv',projected_summary(measurements,family=family)),
+              match(source/'cost.csv',reduced(measurements)))
+        del measurements
+
+    from .publication_study import summary as publication_summary
+    from quality_engine.publication import Publication
+    directory = ROOT/'QE14-006'
+    measurements = list(table(directory/'pairs.csv.gz'))
+    report = Publication(read(directory/'plan.json')).review(read(directory/'readback.json'))
+    check(report['status']=='FAIL' and report['failures']==['copy_mismatch'],'changed history example')
+    print('QE14-006',len(measurements),match(directory/'summary.csv',publication_summary(measurements)))

@@ -1,8 +1,8 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
-## 재개 2차 · 독립 수치 대조와 현재 판본
+## 재개 2차 · 복원 시점과 두 축의 거절 조건
 
-[실행 코드 03b0155](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/03b01550b73b7ffb47bb38578d5317faa2174b2b)의 전체 검사 397개와 SQLite 16건이 통과했다. [수치 대조](docs/REFERENCE.md)까지 실험 29개를 재집계했다. [동률·판본](docs/CURRENT.md)을 포함한다. [실험 계획](EXPERIMENT_REGISTRY.md)에 따라 QE15-016과 QE17-013을 진행한다. 동결 전 독립 평가군을 열지 않는다. 아래는 앞선 검증 이력이다.
+[실행 코드 0801c58](https://github.com/hibi89/IL-LABS-Quality-Engine/commit/0801c584a934b32a0ad4aed65dc12e442a4233e8)의 전체 검사 415개와 SQLite 16건이 통과했다. [독립 수치 검산](docs/REFERENCE.md), [행과 이력의 복원](docs/RECOVERY.md), [거절 조건의 추정](docs/DOMAIN.md)까지 실험 31개를 원자료에서 다시 집계했다. QE17-013과 QE15-017은 [사전 계획](EXPERIMENT_REGISTRY.md)대로 검증한다. 실행 코드 동결 전 독립 평가군을 열지 않는다. 아래는 앞선 검증 이력이다.
 
 
 ## 재개 2차 · 전수 블록과 겹치는 수정

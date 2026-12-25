@@ -42,6 +42,20 @@ def compare(family,workers):
     require(not prior,'incomplete replay')
 
 
+def reference():
+    """Recompute each verified fingerprint from the original frozen measurements."""
+    for family in FAMILIES:
+        groups = {i:[] for i in REPS}
+        for r in table(ROOT/'QE15-015'/family/'pairs.csv.gz'):
+            if r['method'] in Admission.legacy:
+                rep = int(r['rep'])
+                k = (rep,r['scope'],r['mode'],int(r['budget']),r['method'])
+                groups[rep].append((k,fingerprint(r)))
+        for rep,group in groups.items():
+            require(len(group)==len({k for k,r in group})==160,'incomplete original rankings')
+            yield dict(family=family,rep=rep,rows=len(group),verified=digest(sorted(group)))
+
+
 def main(path,workers=2):
     rows = [record for family in FAMILIES for record in compare(family,workers)]
     save(path,rows)
