@@ -243,3 +243,6 @@ seeds.json은 같은 열을 가진 단순 값의 JSON 객체 배열이다. CLI�
 
 
 [세로 영상 시각 비교 CLI · 실험용](docs/VIDEO_AUDIT.md)
+
+
+[장르와 장면 역할에 따른 자동 가중치 비교 CLI · 실험용](docs/SCENE_INTENT.md)
