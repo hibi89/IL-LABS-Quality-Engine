@@ -61,6 +61,8 @@ print(export(folder, result))
 
 ## 평가 재실행
 
+[결과와 한계](AUTO-RESULTS.md) · [336개 군 전체](AUTO.csv)
+
 공개 시험 동결 커밋 e04d91bae86fe497a6c14bd980d7abc060eae54e, 후속 보고서 수정 21ccf5b9042544a91e0bc44336ef67f90fb4eec4. 실행 중 세 번째 응답 뒤 예산이 끝나면 원점 검사를 예약만 하고 호출하지 않는 경우가 있었다. 후속 수정을 통해 실제로 호출한 경우에만 baseline_checks에 남긴다. 선택 순서는 그대로다.
 
 ```powershell
