@@ -1,5 +1,7 @@
 # IL LABS Quality Engine · Persistent 실행 진입점
 
+> **QE V2 개발** · [CODEX_START.md](CODEX_START.md)에서 시작한다. 이 브랜치에서는 QE-W03~W08을 진행하며 아래의 기존 자율 연구 재개 지침은 과거 기록으로 보존한다.
+
 2026-12-25 KST · hibi89/IL-LABS-Quality-Engine · feature/autonomous-quality-engine
 
 **임무는 처음 접하는 소프트웨어의 기능 결함을 스스로 탐색하고, 재현 근거와 수정 효과를 검증하며 경험을 선택적으로 재사용하는 범용 엔진을 만드는 것이다.** 이 브랜치는 이미 생성됐다. 시작할 때마다 새로 분기하거나 과거 SHA로 되돌리지 않는다.

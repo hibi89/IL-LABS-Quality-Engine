@@ -1,5 +1,7 @@
 # IL LABS Quality Engine
 
+> **[Codex 개발 인계서 열기 →](CODEX_START.md)** · QE-W03~W08 · [인수 시험 12건](docs/QE_V2_FINAL.md#acceptance)
+
 ## V2 · 제한된 시험 횟수로 더 많은 조건을 확인하는 방법
 
 [![8회 시험에서 세 가지 계획이 확인하는 네 조건의 조합과 공백](docs/qe-v2-coverage.svg)](docs/QE_V2_FINAL.md)

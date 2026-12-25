@@ -1,5 +1,7 @@
 # 다음 개발자를 위한 인계 · 2026-12-25 KST
 
+> **개발 브랜치 준비 완료** · [CODEX_START.md](CODEX_START.md)에서 시작한다. `feature/coverage-preserving-probes`를 그대로 사용하며 새로 분기하지 않는다.
+
 ## V2 최종 설계 · 2026-12-25 KST
 
 [설계도와 구현 순서](docs/QE_V2_FINAL.md#build) · 기준 9be319e28d8bd287688f875c33537afb62bafeae. 구현 요청 시 QE-W03 검산기부터 시작한다. [인수 조건](docs/QE_V2_FINAL.md#acceptance)을 먼저 고정한다. 신규 명령은 아직 동작하지 않는다. 기존 연구 중지 상태와 기본 정책을 유지한다.

@@ -1,5 +1,7 @@
 # Working on IL LABS Quality Engine
 
+> On `feature/coverage-preserving-probes`, read [CODEX_START.md](CODEX_START.md) for the V2 work order and [the frozen design](docs/QE_V2_FINAL.md) for acceptance. Preserve all general safety and regression rules below.
+
 This public repository contains the reusable checker and synthetic examples. Keep customer data, local reports, service credentials and external project source out of the repository. Keep adapters for private applications in their own workspaces.
 
 1. Check the current branch and head, then read HANDOFF.md, STATUS.md, docs/CONTRACT.md and the affected code. Preserve requirement IDs and existing evidence.
