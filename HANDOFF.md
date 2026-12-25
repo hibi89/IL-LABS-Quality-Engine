@@ -1,3 +1,7 @@
+## 후속 시험 완료 · 2026-12-25 16:24 KST · feature/coverage-preserving-probes
+
+[인수 근거](STATUS.md) · [전체 비교와 재현 명령](docs/QE-W07-followup.md). 9d29f9e의 141개 체크포인트를 검사하고 15141~15149를 추가해 150개 전부 확인했다. 미완료 반복은 없다. 묶음 지문은 46c75a9c8204fbfa48ec4d8131d537479300e944c8f97db97323d04a0b693fb0이다. 최초 실행과 재개 시점의 시스템 부하는 같지 않아 속도는 참고값이다. 엔진 검증 SHA와 단계별 명령은 STATUS에 있다. 다음 검증은 독립 업무 기준을 확보한 후 새 판본과 별도 입력에서 수행한다. 비공개 기록은 분리하고 기본 정책과 운영 환경은 유지한다.
+
 ## 후속 검증 경로 · 2026-12-25 KST
 
 feature/coverage-preserving-probes에서 실험 코드 9d29f9ec9563119de259da2ea6876db312d56871, 실행 엔진 cfa5fc7f110f4f89222521b011ad7513ffb00b04, 합성 판정 대조 272c2dbd8afd506b11be29fbb7cbfda1fbbe1550. [사용법](docs/COVERAGE.md) · [반증 결과](docs/QE-W07-followup.md). 아래 이력은 선행 판본이다.

@@ -1,0 +1,3 @@
+mode,budget,method,n,pct,delta,half95,saved_delta,saved_half95,found,total,reachable,rejected,peak,first,first_missing,at95,at95_missing,wall_ns,cpu_ns,training_ns,setup_ns,transfer_ns,pilot
+mixed,180,7,150,54.7,0.0,0.0,,,1641,3000,3000,0,32186368,34.333,0,,150,6814704173.333,6350625000,12620.667,6742985935.333,,0
+mixed,180,balanced,150,80.7,26.0,1.776,,,2421,3000,3000,0,32186368,22.5,0,155.583,138,87792118.667,83125000,10648,84736821.333,,0
