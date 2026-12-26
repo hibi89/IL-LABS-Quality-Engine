@@ -21,6 +21,11 @@ def make_plan(spec, oracle, targets, *, budget=100, timeout_ms=30000, policy="gu
     return plan
 
 
+def scope_id(plan):
+    """Repeatable preflight identity. Journal identity also includes run ID and time."""
+    return digest({k: v for k, v in plan.items() if k not in ("run_id", "stamp")})
+
+
 def price(plan, case):
     return 2 * sum(case.cost + (t["transport"] == "loopback") for t in plan["targets"])
 
@@ -53,10 +58,14 @@ def prepare(plan):
     targets = plan["targets"]
     require(type(targets) is list and 1 <= len(targets) <= 2, "one or two builds required")
     for t in targets:
-        keys(t, ("build", "version", "transport"))
+        keys(t, ("build", "version", "transport"), ("port",))
         label(t["build"])
         label(t["version"])
         require(t["transport"] in ("local", "loopback", "recording"), "unsupported transport")
+        if t["transport"] == "loopback":
+            integer(t.get("port"), 1024, 65535)
+        else:
+            require("port" not in t, "port reserved for loopback")
     require(len({t["build"] for t in targets}) == len(targets), "same build twice")
     spec, oracle = plan["spec"], plan["oracle"]
     cases = validate(spec)
@@ -89,7 +98,7 @@ def preview(plan):
         gap = fields[case.flow] - bound
         if gap:
             missing[cid] = sorted(gap)
-    return dict(plan_id=digest(plan), candidates=len(cases), mandatory=fixed,
+    return dict(scope_id=scope_id(plan), candidates=len(cases), mandatory=fixed,
                 strategy=strategy(plan), effort=plan["effort"],
                 mandatory_calls=minimum, independent=sample, independent_calls=protected,
                 budget=plan["budget"], timeout_ms=plan["timeout_ms"],

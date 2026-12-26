@@ -6,7 +6,7 @@ from unittest import TestCase
 
 from quality_engine.change_adapter import Target, from_recording
 from quality_engine.change_demo import STAGES, shop, target, recording
-from quality_engine.change_plan import make_plan, preview
+from quality_engine.change_plan import make_plan, preview, scope_id
 from quality_engine.change_registry import approve, receive, reviews
 from quality_engine.change_report import events, unpack_replay
 from quality_engine.change_run import run, verify
@@ -29,6 +29,26 @@ class Changes(TestCase):
 
     def check(self, name, builds, **options):
         return run(self.s, self.o, builds, self.root / name, **options)
+
+    def test_scope_is_repeatable_and_enforced_before_any_callback(self):
+        invoked = []
+        adapter = Target("product", "a1", lambda job, limit: invoked.append(job))
+        original = make_plan(self.s, self.o, [adapter])
+        later = make_plan(self.s, self.o, [adapter], stamp="2026-12-26T00:00:00Z")
+        scope = scope_id(original)
+        self.assertEqual(scope, scope_id(later))
+        self.assertNotEqual(digest(original), digest(later))
+        for patches in (dict(budget=99), dict(effort="triage"), dict(policy="auto"),
+                        dict(seed=121), dict(shrink=8), dict(independent_count=0),
+                        dict(timeout_ms=29)):
+            with self.assertRaisesRegex(ValueError, "preflight scope"):
+                self.check("wrong", [adapter], expect_scope=scope, **patches)
+        with self.assertRaisesRegex(ValueError, "preflight scope"):
+            run(self.s, dict(self.o, version="v2"), [adapter], self.root/"wrong", expect_scope=scope)
+        with self.assertRaisesRegex(ValueError, "preflight scope"):
+            self.check("wrong", [Target("product", "a2", adapter.call)], expect_scope=scope)
+        self.assertFalse(invoked)
+        self.assertFalse((self.root/"wrong").exists())
 
     def test_detect_reduce_replay_repair_approve_repeat(self):
         bad = self.check("a", stage("broken"), budget=144, shrink=32)

@@ -13,11 +13,17 @@ class Target:
     version: str
     call: object
     transport: str = "local"
+    port: int | None = None
 
     def identity(self):
         require(self.transport in ("local", "loopback", "recording") and callable(self.call),
                 "invalid test adapter")
-        return dict(build=label(self.build), version=label(self.version), transport=self.transport)
+        descriptor = dict(build=label(self.build), version=label(self.version), transport=self.transport)
+        if self.transport == "loopback":
+            descriptor["port"] = integer(self.port, 1024, 65535)
+        else:
+            require(self.port is None, "port reserved for loopback")
+        return descriptor
 
 
 def loopback(port, build, version, spec, *, allow_actions=False):
@@ -56,7 +62,7 @@ def loopback(port, build, version, spec, *, allow_actions=False):
             ready = canonical(reply["result"]) == canonical({"ready": True})
         return reply["result"]
 
-    return Target(build, version, call, "loopback")
+    return Target(build, version, call, "loopback", port)
 
 
 def from_recording(spec, data):

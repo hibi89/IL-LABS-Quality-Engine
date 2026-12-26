@@ -8,6 +8,8 @@ runs/
 private/
 evidence/
 *.local.json
+*.sqlite
+*.sqlite-*
 .coverage
 .pytest_cache/
 .DS_Store

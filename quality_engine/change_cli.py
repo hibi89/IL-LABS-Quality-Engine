@@ -46,6 +46,8 @@ def register(subcommands):
             if name == "replay":
                 group.add_argument("--shop", choices=STAGES, help="built-in synthetic sandbox")
             p.add_argument("--allow-test-actions", action="store_true")
+            if name == "run":
+                p.add_argument("--expect-scope", help="require the scope_id printed by plan")
         p.add_argument("--budget", type=int, default=144, help="total calls across all builds")
         p.add_argument("--timeout-ms", type=int, default=30000, help="total measured callback time")
         p.add_argument("--bank", type=Path, help="existing approved regression bank")
@@ -82,7 +84,8 @@ def _inputs(args):
     if args.mode == "replay":
         record = unpack_replay(read(args.replay_file))
         spec, rules = record["spec"], record["oracle"]
-        options.update(replay=record["cases"], seed=record["seed"])
+        options.update(replay=record["cases"], seed=record["seed"],
+                       required_reviews=record["review_proofs"])
     else:
         default = min(32, args.budget//4) if args.mode == "demo" else 0
         options.update(seed=args.seed, policy=args.policy, independent_count=args.independent,
@@ -149,6 +152,7 @@ def execute(args):
             print(pretty(summary))
             return 0 if summary["fits"] else 3
         result = run(spec, rules, targets, args.out, bank=args.bank, resume=args.resume,
+                     expect_scope=getattr(args, "expect_scope", None),
                      stop_after=args.stop_after, **options)
         code = result["verdict"]
         print(code, "|", result["costs"]["calls"], "calls |",
@@ -156,5 +160,17 @@ def execute(args):
         return EXIT[code]
     except (ValueError, TypeError, OSError, KeyError, RecursionError, IndexError) as exc:
         # Do not print unknown keys or product response strings in CI logs.
-        print("Invalid V3 configuration, path or evidence.", type(exc).__name__, file=sys.stderr)
+        hints = {
+            "preflight scope changed": "Run plan again and compare scope_id before contacting the target.",
+            "replay requires the original review bank": "Supply the original --bank including all reviews.",
+            "sequence requires explicit test action permission": "Isolated test actions require --allow-test-actions.",
+            "missing or unsafe receipt store": "Check the existing --bank file.",
+            "wrong oracle or input version": "Check the oracle spec_id and input version.",
+            "plan mismatch": "Resume with the same options, builds, engine, bank and inputs.",
+            "interrupted call with unknown outcome, start fresh": "Use an empty sandbox and a new output folder.",
+            "no completed evidence": "Complete or resume the run before verifying.",
+        }
+        hint = ("Use a new output folder." if isinstance(exc, FileExistsError) else
+                hints.get(str(exc), "Check the input format, path and engine version."))
+        print("Invalid V3 configuration, path or evidence.", hint, file=sys.stderr)
         return 2

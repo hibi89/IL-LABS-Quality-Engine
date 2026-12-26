@@ -1,5 +1,6 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -44,6 +45,12 @@ class Command(TestCase):
                  "--reviewer", "reviewer", "--ticket", "ticket")
         self.cli(1, "demo", "--stage", "again", "--bank", bank, "--out", again)
         self.assertIn("recurrence", read(again/"final/report.json")["counts"])
+        missing = self.cli(2, "replay", again/"final/replay.json", "--shop", "repair",
+                           "--out", self.root/"dropped")
+        self.assertIn("--bank", missing)
+        self.assertFalse((self.root/"dropped").exists())
+        self.cli(0, "replay", again/"final/replay.json", "--shop", "repair",
+                 "--out", self.root/"repeat", "--bank", bank)
         self.cli(0, "history", broken, repair, again, "--out", self.root/"checkpoint")
         history = read(self.root/"checkpoint/history.json")
         self.assertEqual(history["cases"]["order.3"], ["regression","fixed","recurrence"])
@@ -60,11 +67,19 @@ class Command(TestCase):
         self.cli(0, "init", "--out", p)
         inputs = [p/"project.json", "--oracle", p/"oracle.json",
                   "--recording", p/"stable.json", "--recording", p/"duplicate.json"]
-        self.cli(0, "plan", *inputs)
+        signed = json.loads(self.cli(0, "plan", *inputs, "--shrink", 32))["scope_id"]
+        repeated = json.loads(self.cli(0, "plan", *inputs, "--shrink", 32))["scope_id"]
+        self.assertEqual(signed, repeated)
+        changed = self.cli(2, "run", *inputs, "--out", self.root/"changed",
+                           "--shrink", 32, "--seed", 1, "--expect-scope", signed)
+        self.assertIn("scope_id", changed)
+        self.assertFalse((self.root/"changed").exists())
         self.cli(3, "plan", *inputs, "--budget", 3)
         for flag in ("--recording",):
             self.cli(2, "run", *inputs, flag, p/"patched.json", "--out", self.root/"invalid")
-        self.cli(1, "run", *inputs, "--out", self.root/"result", "--shrink", 32)
+        self.cli(1, "run", *inputs, "--out", self.root/"result", "--shrink", 32,
+                 "--expect-scope", signed)
+        self.assertEqual(read(self.root/"result/final/report.json")["scope_id"], signed)
         md = (self.root/"result/final/ci.md").read_text(encoding="utf8")
         for private in ("test-shop", "duplicate", "order.", "lab", "STOCK-01", "PRICE-01"):
             self.assertNotIn(private, md)
@@ -84,8 +99,14 @@ class Command(TestCase):
                 self.cli(2, "plan", *opts)
                 opts.append("--allow-test-actions")
                 with patch("http.client.HTTPConnection.request", side_effect=AssertionError):
-                    self.cli(0, "plan", *opts)
+                    scope = json.loads(self.cli(0, "plan", *opts))["scope_id"]
+                    other = list(opts)
+                    other[other.index(port)] = 1024 if port > 1024 else 1025
+                    self.cli(2, "run", *other, "--expect-scope", scope,
+                             "--out", self.root/"wrong-port")
+                    self.assertFalse((self.root/"wrong-port").exists())
                 self.cli(3, "run", *opts, "--out", self.root/"paused", "--stop-after", 4)
+                self.cli(2, "run", *other, "--out", self.root/"paused", "--resume")
                 self.cli(1, "run", *opts, "--out", self.root/"paused", "--resume")
                 self.cli(0, "verify", self.root/"paused")
                 rows = read(self.root/"paused/final/report.json")["cases"]

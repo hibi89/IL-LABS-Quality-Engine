@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 
 from .change_adapter import observe, operations, validate_observation
-from .change_plan import make_plan, prepare, price, strategy
+from .change_plan import make_plan, prepare, price, scope_id, strategy
 from .change_registry import reviews
 from .change_select import search
 from .change_spec import coverage, values
@@ -168,6 +168,7 @@ class _Run:
         require(costs["calls"] == self.log.index == sum(self.phase_cost.values()),
                 "unconsumed or missing calls")
         return dict(schema="qe-change-result/1", run_id=self.plan["run_id"], plan_id=self.log.identity,
+                    scope_id=scope_id(self.plan),
                     evidence_id=self.log.tip, verdict=verdict, mandatory_ok=ok,
                     strategy=strategy(self.plan), effort=self.plan["effort"], sampled=sorted(sampled),
                     repeated_coverage=coverage(self.spec, self.cases, repeated),
@@ -193,7 +194,8 @@ def _save(root, files):
                 stream.write(raw)
 
 
-def run(spec, oracle, targets, folder, *, bank=None, resume=False, stop_after=None, **options):
+def run(spec, oracle, targets, folder, *, bank=None, resume=False, stop_after=None,
+        expect_scope=None, required_reviews=(), **options):
     """Execute trusted adapters. A pause is only taken between fresh isolated trials."""
     from .change_report import artifacts
     root = Path(folder)
@@ -202,6 +204,9 @@ def run(spec, oracle, targets, folder, *, bank=None, resume=False, stop_after=No
         previous = read(_file(root / "plan.json"))
         options.update(run_id=previous["run_id"], stamp=previous["stamp"])
     plan = make_plan(spec, oracle, targets, reviews=reviews(bank, spec, oracle), **options)
+    require(expect_scope is None or expect_scope == scope_id(plan), "preflight scope changed")
+    require(set(required_reviews) <= {digest(row) for row in plan["reviews"]},
+            "replay requires the original review bank")
     with journal(root, plan, resume=resume, stop_after=stop_after) as log:
         try:
             result = _Run(plan, log, targets).run()

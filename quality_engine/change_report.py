@@ -3,7 +3,7 @@ from html import escape
 
 from .change_plan import prepare
 from .change_spec import copy_json, validate, validate_rules
-from .contracts import canonical, digest, keys, pretty, require
+from .contracts import canonical, digest, keys, label, pretty, require
 from .plan_events import test_plan
 
 STATES = {
@@ -44,9 +44,10 @@ def events(plan, result, target):
 
 
 def replay_record(plan, result):
-    chosen = [c["id"] for c in result["cases"] if c["state"] != "pass"]
+    chosen = [c["id"] for c in result["cases"] if c["state"] not in ("pass", "sampled")]
     record = dict(schema="qe-replay/1", spec=plan["spec"], oracle=plan["oracle"],
                   source=result["plan_id"], targets=plan["targets"],
+                  review_proofs=[digest(row) for row in plan["reviews"]],
                   cases=chosen or [c["id"] for c in result["cases"]], seed=plan["seed"])
     return dict(record=record, checksum=digest(record))
 
@@ -54,11 +55,15 @@ def replay_record(plan, result):
 def unpack_replay(envelope):
     keys(envelope, ("record", "checksum"))
     record = envelope["record"]
-    keys(record, ("schema", "spec", "oracle", "source", "targets", "cases", "seed"))
+    keys(record, ("schema", "spec", "oracle", "source", "targets", "cases", "seed",
+                  "review_proofs"))
     require(record["schema"] == "qe-replay/1" and digest(record) == envelope["checksum"],
             "damaged replay")
     cases = validate(record["spec"])
     validate_rules(record["spec"], record["oracle"])
+    proofs = record["review_proofs"]
+    require(type(proofs) is list and all(len(label(p)) == 64 for p in proofs)
+            and len(set(proofs)) == len(proofs), "invalid review proofs")
     require(type(record["cases"]) is list and record["cases"] and
             all(type(cid) is str and cid in cases for cid in record["cases"]),
             "nothing to replay or invalid cases")
@@ -194,6 +199,7 @@ def html(plan, result):
 <details><summary>관측이 끝나지 않은 입력 ({len(result['unmeasured'])})</summary><p>{gaps}</p></details></section>
 <section><h2>실행 근거</h2><p>재현 파일 <code>replay.json</code>　·　판정 원본 <code>report.json</code></p>
 <p>호출 시간 {cost['callback_ns']/1e6:,.2f} ms / {plan['timeout_ms']:,} ms　·　시드 {plan['seed']}</p>
+<p>사전 조건 <code>{result['scope_id']}</code></p>
 <p>계획 <code>{result['plan_id']}</code></p><p>증거 <code>{result['evidence_id']}</code></p></section>
 <footer>로컬 검사 결과　/　독립 인수 미실시　/　출시 권한 없음</footer></main><script>{FILTER}</script></body></html>"""
 
