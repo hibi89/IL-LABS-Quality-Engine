@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 from .change_adapter import from_recording, loopback
-from .change_demo import STAGES, recording, shop, target
+from .change_demo import STAGES, recording, shop, switches, target
 from .change_plan import make_plan, preview
 from .change_registry import approve, receive, reviews
 from .change_report import events, unpack_replay
@@ -19,7 +19,8 @@ EXIT = {"PASS": 0, "HOLD": 1, "INCOMPLETE": 3, "PAUSED": 3}
 def register(subcommands):
     sub = subcommands.add_parser("v3", help="standalone paired change checks")
     cmd = sub.add_subparsers(dest="mode", required=True)
-    init = cmd.add_parser("init", help="write a synthetic project, rules and three example recordings")
+    init = cmd.add_parser("init", help="write a synthetic project, rules and example recordings")
+    init.add_argument("--sample", choices=("shop", "switches"), default="shop")
     init.add_argument("--out", type=Path, required=True)
     history = cmd.add_parser("history", help="review verified runs in chronological order")
     history.add_argument("folders", type=Path, nargs="+")
@@ -122,10 +123,13 @@ def execute(args):
             print("HISTORY |", args.out / "index.html")
             return 0 if history["continuous"] else 3
         if args.mode == "init":
-            spec, rules = shop()
+            if args.sample == "switches":
+                files = switches()
+            else:
+                spec, rules = shop()
+                files = dict(project=spec, oracle=rules)
+                files.update({build: recording(build) for build in ("stable", "duplicate", "patched")})
             args.out.mkdir(parents=True, exist_ok=False)
-            files = dict(project=spec, oracle=rules)
-            files.update({build: recording(build) for build in ("stable", "duplicate", "patched")})
             for name, data in files.items():
                 with (args.out / (name + ".json")).open("x", encoding="utf8") as stream:
                     stream.write(pretty(data))

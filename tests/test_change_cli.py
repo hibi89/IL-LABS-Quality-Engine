@@ -86,6 +86,23 @@ class Command(TestCase):
         self.assertIn("HOLD", md)
         self.cli(0, "verify", self.root/"result")
 
+    def test_query_example_and_followup_scope(self):
+        p = self.root/"switches"
+        self.cli(0, "init", "--sample", "switches", "--out", p)
+        options = [p/"project.json", "--oracle", p/"oracle.json",
+                   "--recording", p/"candidate.json", "--budget", 32, "--seed", 92000]
+        first, second = self.root/"first", self.root/"second"
+        self.cli(0, "run", *options, "--out", first)
+        summary = json.loads(self.cli(0, "plan", *options, "--extend", first))
+        self.assertEqual(summary["previously_seen"], 16)
+        self.cli(1, "run", *options, "--extend", first, "--expect-scope", summary["scope_id"],
+                 "--out", second)
+        result = read(second/"final/report.json")
+        self.assertEqual(result["progress"]["visited"], 31)
+        self.assertEqual([c["id"] for c in result["cases"] if c["failed"]], ["probe.154"])
+        self.cli(0, "history", first, second, "--out", self.root/"history")
+        self.cli(2, "run", *options, "--extend", second, "--out", self.root/"invalid")
+
     def test_loopback_trials_cost_scope_and_resume(self):
         with server("duplicate") as host:
             thread = Thread(target=host.serve_forever, daemon=True)

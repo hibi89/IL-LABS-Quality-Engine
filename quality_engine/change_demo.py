@@ -4,6 +4,21 @@ from .change_spec import validate
 from .contracts import digest, require
 
 
+def switches():
+    """A stable recorded query with a single non-zero response among 256."""
+    flow = dict(id="probe", mode="query", fields=["code"], steps=[], initial=None, exclude=[])
+    spec = dict(schema="qe-change/1", project="flags", tenant="lab", source_kind="synthetic",
+                input_version="1", environment="isolated", axes=list("ABCDEFGH"),
+                mandatory=[], pairwise=False, flows=[flow])
+    oracle = dict(schema="qe-oracle/1", spec_id=digest(spec), version="1", source="constant",
+                  rules=[dict(id="FLAG-1", flow="probe", field="code", expected=0)])
+    records = dict(schema="qe-recording/1", spec_id=digest(spec), build="candidate",
+                   adapter_version="1", rows={
+                       c.id: [[dict(code=int(c.mask == 154))] for _ in range(2)]
+                       for c in validate(spec).values()})
+    return dict(project=spec, oracle=oracle, candidate=records)
+
+
 def shop():
     spec = dict(schema="qe-change/1", project="test-shop", tenant="lab", source_kind="synthetic",
                 input_version="checkout-1", environment="empty-shop",

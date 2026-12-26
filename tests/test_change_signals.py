@@ -62,6 +62,18 @@ class Signals(TestCase):
         self.assertEqual(changed["cases"][0]["introduced"], ["STOCK-01"])
         self.assertEqual(changed["cases"][0]["unclassified"], ["ORDER-01"])
 
+    def test_reduction_cannot_replace_a_symptom_with_a_different_value(self):
+        spec, rules = shop()
+        spec.update(flows=spec["flows"][1:], mandatory=["quote.3"])
+        rules.update(spec_id=digest(spec), rules=rules["rules"][-1:])
+        def invoke(job, limit):
+            return dict(total=110 if job["case"] == "quote.3" else 122)
+        result = run(spec, rules, [Target("test","1",invoke)], self.root/"reduce",
+                     independent_count=0, shrink=6, budget=8)
+        reduction, = result["reductions"]
+        self.assertEqual(reduction["reduced"], "quote.3")
+        self.assertEqual(set(reduction["tried"]), {"quote.1", "quote.2"})
+
     def test_reset_failure_skips_more_writes_but_reads_remaining_inputs(self):
         spec, oracle = shop()
         spec.update(mandatory=["order.0", "order.3"])

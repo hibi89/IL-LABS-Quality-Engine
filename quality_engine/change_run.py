@@ -15,6 +15,16 @@ from .journal import Diverged, Journal, Pause, journal
 from .receipt import _connect, _file
 
 
+def _symptom(row, rule):
+    """Distinguish expectation, observed failure and rule-specific history."""
+    side = 0 if row["state"] == "fixed" else -1
+    statuses = tuple(k for k in ("recurring", "introduced", "existing", "unclassified")
+                     if rule in row[k])
+    expected = row["expected"][rule]
+    actual = row["samples"][side][0]["value"][expected["field"]]
+    return (row["flow"], row["state"], rule, statuses, canonical(expected), canonical(actual))
+
+
 class _Run:
     def __init__(self, plan, log, targets):
         self.plan, self.log, self.targets = plan, log, targets
@@ -105,7 +115,7 @@ class _Run:
         for row in list(self.rows.values()):
             failed_side = "before_failed" if row["state"] == "fixed" else "failed"
             for rule in row[failed_side]:
-                identity = row["flow"], row["state"], rule
+                identity = _symptom(row, rule)
                 if identity in grouped:
                     continue
                 grouped.add(identity)
@@ -131,8 +141,7 @@ class _Run:
                     if trial:
                         tried.append(cid)
                         if (trial["state"] == row["state"] and rule in trial[failed_side]
-                                and canonical(trial["expected"][rule]) ==
-                                canonical(row["expected"][rule])):
+                                and _symptom(trial, rule) == identity):
                             current = trial
                 self.shrinks.append(dict(original=row["id"], rule=rule, tried=tried,
                                          reduced=current["id"]))
