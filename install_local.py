@@ -15,7 +15,7 @@ FIXTURES = frozenset("""
 """.split())
 
 OFFLINE = ("qe_start.py", "Start-QE.cmd", "START.html", "docs/V3.md",
-           "docs/V3-PLAN.md", "docs/V3-STUDY.md", "docs/V3-TRIAGE.md",
+           "docs/ROUTES.md", "docs/V3-PLAN.md", "docs/V3-STUDY.md", "docs/V3-TRIAGE.md",
            "docs/V3-REFUNDS.md", "docs/V3-RESULTS.md", "docs/V3-EXTEND.md")
 
 

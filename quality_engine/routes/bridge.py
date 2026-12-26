@@ -7,7 +7,7 @@ from ..change_select import independent
 from ..change_registry import reviews
 from ..change_run import run as execute_v3, verify as verify_v3
 from ..change_spec import expected, validate, validate_rules
-from ..contracts import canonical, digest, keys, read, require
+from ..contracts import canonical, digest, keys, label, read, require
 from .audit import audit, observations
 
 
@@ -34,7 +34,13 @@ def _bind(request, proposal, spec, oracle):
         require(set(answers) == fields and canonical(answers["route"]) == canonical(routes[case.mask]),
                 "incomplete or incompatible rules")
     controls = [f"{request['flow']}.{m}" for m in request["fixed"]]
-    sample = independent(cases, set(spec["mandatory"] + controls), 1, 0)
+    if "catalog" in request:
+        require(any(r["field"] == "route" and r["id"] == "profile-" + request["catalog"][:32]
+                    for r in oracle["rules"]), "different catalog")
+        sample = independent(cases, spec["mandatory"], 1, 0)
+        require(set(sample + spec["mandatory"]) <= set(controls), "missing controls")
+    else:
+        sample = independent(cases, set(spec["mandatory"] + controls), 1, 0)
     probes = [f"{request['flow']}.{m}" for m in proposal["probes"]]
     return list(dict.fromkeys(controls + sample + probes)), sample
 
@@ -46,6 +52,11 @@ def _binding(request, proposal, plan):
 def preflight(request, proposal, spec, oracle, targets, *, calls, bank=None, timeout_ms=30000):
     """Get a stable scope for a fixed budget, adapters, independent oracle and review bank."""
     ids, sample = _bind(request, proposal, spec, oracle)
+    targets = tuple(targets)
+    if "catalog" in request:
+        for target in targets:
+            require(target.transport == "recording" or
+                    label(target.version).startswith(request["catalog"] + "-"), "different adapter catalog")
     plan = make_plan(spec, oracle, targets, budget=calls, timeout_ms=timeout_ms,
                      independent_count=0, reviews=reviews(bank, spec, oracle), replay=ids)
     info = preview(plan)

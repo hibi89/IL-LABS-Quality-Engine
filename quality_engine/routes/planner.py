@@ -8,7 +8,10 @@ from ..contracts import keys, label, require, digest
 
 def domain(request):
     keys(request, ("schema", "project", "flow", "axes", "routes", "required",
-                   "fixed", "budget", "nodes", "pair_scope"))
+                   "fixed", "budget", "nodes", "pair_scope"), ("catalog",))
+    if "catalog" in request:
+        tag = label(request["catalog"])
+        require(len(tag) == 64 and set(tag) <= set("0123456789abcdef"), "invalid catalog")
     require(request["schema"] == "qe-routes/1", "wrong route schema")
     label(request["project"])
     label(request["flow"])
