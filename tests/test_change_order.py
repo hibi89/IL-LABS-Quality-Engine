@@ -9,11 +9,32 @@ from quality_engine.change_adapter import Target
 from quality_engine.change_demo import shop, target
 from quality_engine.change_order import flag_order
 from quality_engine.change_plan import make_plan, strategy
+from quality_engine.change_select import search
+from quality_engine.change_spec import validate
 from quality_engine.change_run import run, verify
 from quality_engine.contracts import digest
 
 
 class Orders(TestCase):
+    def test_complement_handles_every_first_state_but_not_every_interaction(self):
+        spec, _ = shop()
+        spec["flows"] = spec["flows"][:1]
+        spec["mandatory"] = []
+        cases = validate(spec)
+        for cid, first in cases.items():
+            visited = []
+            def stop(case, reason):
+                visited.append(case.mask)
+                return None
+            search(spec, cases, "explore", 0, {cid: ("ok", (), 0)}, stop)
+            self.assertEqual(visited, [first.mask ^ 15])
+            # A two-bit XOR can remain unchanged under joint inversion.
+            self.assertEqual((first.mask & 3).bit_count() % 2, (visited[0] & 3).bit_count() % 2)
+        spec["flows"][0]["exclude"] = [15]
+        visited = []
+        search(spec, validate(spec), "explore", 0, {"order.0": ("ok", (), 0)}, stop)
+        self.assertEqual(visited[0].bit_count(), 3)
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

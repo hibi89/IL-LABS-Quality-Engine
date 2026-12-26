@@ -42,7 +42,8 @@ class Changes(TestCase):
         rec = unpack_replay(read(self.root/"a/final/replay.json"))
         repaired = self.check("b", stage("repair"), replay=rec["cases"])
         self.assertEqual(repaired["verdict"], "PASS")
-        self.assertEqual(repaired["counts"]["fixed"], 2)
+        self.assertEqual(repaired["counts"]["fixed"], len(rec["cases"]))
+        self.assertGreaterEqual(repaired["counts"]["fixed"], 2)
         for added in (1, 0):
             receipt = approve(self.root/"b", self.bank, "order.3", "qa", "t1")
             self.assertEqual(receipt["added"], added)

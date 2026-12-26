@@ -16,7 +16,7 @@ REASONS = {
     "approved": "등록한 회귀", "mandatory": "필수 조건", "pairs": "조합 보장",
     "independent": "독립 표본", "state_path": "상태 경로", "boundary": "경계값",
     "coverage": "미검사 조합", "isolation": "단독 변경", "neighbor": "인접 대조",
-    "control": "기준 입력", "reduce": "조건 축소", "replay": "재현 대상",
+    "control": "대조 입력", "reduce": "조건 축소", "replay": "재현 대상",
 }
 STOPS = {"timeout": "시간 한도 도달", "reset_failed": "초기화 불일치로 쓰기 중단",
          "mandatory_gap": "필수 검사 누락", "independent_gap": "독립 표본 누락"}

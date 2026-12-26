@@ -65,6 +65,7 @@ def search(spec, cases, policy, seed, previous, visit):
     cover = {name: [0] * len(patterns) for name in names}
     signatures = {name: Counter() for name in names}
     spent, counts, novelty = Counter(), Counter(), Counter()
+    first_mask = {}
     max_steps = {name: max(len(c.steps) for c in order if c.flow == name) for name in names}
     last_new = {}
     templates = {}
@@ -76,6 +77,9 @@ def search(spec, cases, policy, seed, previous, visit):
 
     def update(case, observation):
         flow = case.flow
+        if observation[0] == "skipped":
+            return
+        first_mask.setdefault(flow, case.mask)
         counts[flow] += 1
         spent[flow] += case.cost
         for i, table in enumerate(patterns):
@@ -115,7 +119,9 @@ def search(spec, cases, policy, seed, previous, visit):
             if not counts[flow]:
                 return (len(case.steps), weight)
             if counts[flow] == 1:
-                return (mask == 0, *gains)
+                # A prior mandatory or independent probe need not be all-on.
+                # Invert every switch if feasible, otherwise maximize distance.
+                return ((mask ^ first_mask[flow]).bit_count(), *gains)
             if plateau:
                 return (weight == 1, *gains)
             # A periodic contrast checks a neighbor of the last new response.
