@@ -14,6 +14,10 @@ FIXTURES = frozenset("""
     refund_reference
 """.split())
 
+OFFLINE = ("qe_start.py", "Start-QE.cmd", "START.html", "docs/V3.md",
+           "docs/V3-PLAN.md", "docs/V3-STUDY.md", "docs/V3-TRIAGE.md",
+           "docs/V3-REFUNDS.md", "docs/V3-RESULTS.md")
+
 
 def install(target):
     if sys.version_info < (3,11):
@@ -22,20 +26,28 @@ def install(target):
     target = Path(target)
     target.mkdir(exist_ok=False,parents=True)
     manifest = {}
+
+    def copy(path):
+        if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
+            raise ValueError('invalid source file')
+        name = path.relative_to(root)
+        output = target/name
+        output.parent.mkdir(exist_ok=True)
+        payload = path.read_bytes()
+        if path.name == "Start-QE.cmd":
+            payload = payload.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        with output.open('xb') as stream:
+            stream.write(payload)
+        manifest[name.as_posix()] = sha256(payload).hexdigest()
+
+    for item in OFFLINE:
+        copy(root/item)
     for folder in ('quality_engine','examples'):
         for path in sorted((root/folder).iterdir()):
             fixture = folder == 'examples' and path.suffix == '.json' and path.stem in FIXTURES
             if path.suffix != '.py' and not fixture:
                 continue
-            if path.is_symlink() or not path.is_file():
-                raise ValueError('invalid source file')
-            name = path.relative_to(root)
-            output = target/name
-            output.parent.mkdir(exist_ok=True)
-            payload = path.read_bytes()
-            with output.open('xb') as stream:
-                stream.write(payload)
-            manifest[name.as_posix()] = sha256(payload).hexdigest()
+            copy(path)
     missing = sorted(k for k in FIXTURES if f'examples/{k}.json' not in manifest)
     if missing:
         raise ValueError(f'missing example data: {missing}')

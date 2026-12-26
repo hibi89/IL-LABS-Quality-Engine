@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>IL LABS QE · 시작하기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6fa;color:#142b46;font:16px/1.7 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:980px;padding:34px 26px;margin:auto}header,footer{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
+header{justify-content:space-between;font-size:14px}header b{letter-spacing:2px}section,article{border:1px solid #dbe4ee;background:#fff;border-radius:18px;padding:24px 28px;margin-top:18px}
+.hero{background:linear-gradient(120deg,#112940,#153f60);color:white;padding:34px;border:0}
+.hero p{color:#d4e3f1;max-width:44em}.hero strong{color:#82ebcd}
+h1,h2,p{margin:7px 0}h1{font-size:clamp(25px,4vw,36px);line-height:1.4;letter-spacing:-1.5px}h2{font-size:20px}
+code,pre{font:14px/1.65 Consolas,monospace}code{padding:2px 5px;background:#edf3f9;border-radius:4px}
+pre{white-space:pre-wrap;background:#eef4fa;padding:14px 16px;border-radius:10px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}article{padding:20px}
+article b{color:#9c321e}article:nth-child(2) b{color:#00654f}article p,footer{font-size:14px;color:#496079}footer{margin:20px 0}a{color:#1a528a}
+@media(max-width:690px){main{padding:18px 14px}.steps{display:block}section,article,.hero{padding:18px}article{margin-top:10px}}
+</style></head><body><main>
+<header><b>IL LABS / QE　V3</b><span>오프라인 시작 안내</span></header>
+<section class="hero"><strong>합성 주문 시연</strong><h1>재시도한 주문이 두 건으로 남았습니다</h1>
+<p>같은 주문을 한 번 더 보내면 어떻게 될까요? QE는 저장된 주문 수와 재고를 조회하고, 수정 후 같은 문제가 다시 생기는지 확인합니다.</p></section>
+<section><h2>처음 실행할 때</h2>
+<p>Python 3.11 이상이 설치된 PC에서 압축을 전부 풉니다. Windows에서는 <code>Start-QE.cmd</code>를 두 번 누르면 시연이 끝난 뒤 이력표가 열립니다. 터미널을 사용한다면 압축을 푼 폴더에서 다음 명령을 실행합니다.</p>
+<pre>python -I -B qe_start.py --open</pre>
+<p>새 실행마다 <code>runs/sample-…/history/index.html</code>을 만듭니다. 이력표에서 판본 이름을 누르면 사례별 입력과 관찰값을 볼 수 있습니다. 가상 주문과 모의 검토 기록만 사용합니다.</p></section>
+<div class="steps">
+<article><b>01　새 회귀</b><h2>주문 1건 → 2건</h2><p>응답이 유실된 뒤 재시도합니다. 주문 수가 2이고 재고가 8인 결과가 두 번 나옵니다.</p></article>
+<article><b>02　수정 확인</b><h2>주문 1건 · 재고 9</h2><p>결함판과 수정판을 비교합니다. 같은 입력에서 수정판이 기대값에 맞고 필수 검사도 통과합니다.</p></article>
+<article><b>03　재발</b><h2>order.3 재검사</h2><p>합성 검토 목록에 추가한 조건을 다음 판본에서 먼저 실행하면 같은 위반을 다시 확인할 수 있습니다.</p></article>
+</div>
+<section><h2>내 제품에서 시작하려면</h2><p>먼저 새 폴더에 예제 명세와 정답표, 판본별 기록을 만듭니다. 실행 계획을 확인하는 단계에서는 제품을 호출하지 않습니다.</p>
+<pre>python -m quality_engine v3 init --out runs/inputs
+python -m quality_engine v3 plan runs/inputs/project.json --oracle runs/inputs/oracle.json --recording runs/inputs/duplicate.json</pre>
+<p><a href="docs/V3.md">연결·판정 안내</a>에서 내부 함수와 격리 시험 API 연결법을 확인하세요. 민감한 기록은 로컬에 보관하세요. 합성 시연과 로컬 통과에는 배포 권한이 없습니다.</p></section>
+<footer><a href="docs/V3-RESULTS.md">합성 비교 결과</a><span>설치 확인　<code>python -I -B qe_start.py --check</code></span></footer>
+</main></body></html>
