@@ -130,7 +130,7 @@ def interval(deltas):
     return [round(samples[249], 3), round(samples[9749], 3)]
 
 
-def aggregate(path, count, repetitions):
+def aggregate(path, count, repetitions, *, even_only=True, bootstrap=True):
     sums = defaultdict(int)
     seen = set()
     with path.open(encoding="ascii", newline="") as f:
@@ -142,7 +142,7 @@ def aggregate(path, count, repetitions):
             sums[p, kind, "reachable"] += int(row["reachable"])
             for method in METHODS:
                 calls = int(row[method])
-                require(0 <= calls <= 32 and not calls % 2, "incorrect confirmation cost")
+                require(0 <= calls <= 32 and (not even_only or not calls % 2), "incorrect confirmation cost")
                 for cap in CAPS:
                     hit = 0 < calls <= cap*2
                     sums[p, kind, cap, method] += int(hit)
@@ -162,7 +162,7 @@ def aggregate(path, count, repetitions):
                         rate=round(100*mean(hits)/denominator, 3),
                         mean_calls_capped=round(calls/count/denominator, 3),
                         delta_auto=round(mean(diff), 3))
-                if cap == 16 and count >= 2 and method in ("explore", "enabled", "disabled"):
+                if bootstrap and cap == 16 and count >= 2 and method in ("explore", "enabled", "disabled"):
                     loo = [(sum(diff)-v)/(count-1) for v in diff]
                     results[method].update(interval=interval(diff),
                                            leave_one_out=[round(min(loo), 3), round(max(loo), 3)])

@@ -4,11 +4,11 @@ from pathlib import Path
 import sqlite3
 
 from .change_adapter import observe, operations, validate_observation
-from .change_plan import make_plan, prepare, price
+from .change_plan import make_plan, prepare, price, strategy
 from .change_registry import reviews
 from .change_select import search
 from .change_spec import coverage, values
-from .change_verdict import judge, summarize
+from .change_verdict import clean_screen, judge, summarize
 from .contracts import canonical, digest, read, require
 from .journal import Diverged, Journal, Pause, journal
 from .receipt import _connect, _file
@@ -25,6 +25,7 @@ class _Run:
         self.elapsed = 0
         self.blocked = False
         self.phase_cost = Counter()
+        self.extra_queries = 0
 
     @property
     def left(self):
@@ -68,20 +69,28 @@ class _Run:
                  if reason == "independent" else "reduce" if reason == "reduce" else "search")
         start = self.log.index
         samples = [[] for _ in self.plan["targets"]]
+        triage = self.plan["effort"] == "triage" and phase == "search" and not case.sequence
+        if triage:
+            self.extra_queries += 1
+        single = False
         for attempt in range(2):
             for index, trials in enumerate(samples):
                 if "timeout" in self.stop or (case.sequence and self.blocked):
                     break
                 trials.append(self.trial(case, index, attempt, phase))
+            if (attempt == 0 and triage and self.extra_queries % 8 and
+                    clean_screen(case, self.flows[case.flow], samples, self.plan["oracle"])):
+                single = True
+                break
         result = judge(case, self.flows[case.flow], samples, self.plan["oracle"],
-                       self.pins.get(case.id, ()))
+                       self.pins.get(case.id, ()), single=single)
         row = dict(id=case.id, flow=case.flow, mask=case.mask, inputs=values(self.spec, case),
                    steps=list(case.steps), reason=reason, mandatory=case.id in self.fixed,
                    calls=self.log.index-start, first_call=start+1, **result)
         self.rows[case.id] = row
         current = samples[-1]
-        if (len(current) == 2 and current[0]["status"] == "ok"
-                and canonical(current[0]) == canonical(current[1])):
+        if single or (len(current) == 2 and current[0]["status"] == "ok"
+                      and canonical(current[0]) == canonical(current[1])):
             signature = "ok", (), digest(current[0]["value"])
         else:
             signature = "unavailable", (), ()
@@ -145,19 +154,23 @@ class _Run:
                         if self.left <= floor:
                             return None
                         return self.visit(case, reason, floor=floor)
-                    search(self.spec, self.cases, self.plan["policy"], self.plan["seed"],
+                    search(self.spec, self.cases, strategy(self.plan), self.plan["seed"],
                            self.signatures, select)
                 if floor:
                     self.reduce(floor)
         rows = list(self.rows.values())
         verdict, ok = summarize(rows, missing, self.stop)
-        measured = {r["id"] for r in rows if all(
+        repeated = {r["id"] for r in rows if all(
             len(batch) == 2 and all(t["status"] == "ok" for t in batch) for batch in r["samples"])}
+        sampled = {r["id"] for r in rows if r["state"] == "sampled"}
+        measured = repeated | sampled
         costs = self.log.costs()
         require(costs["calls"] == self.log.index == sum(self.phase_cost.values()),
                 "unconsumed or missing calls")
         return dict(schema="qe-change-result/1", run_id=self.plan["run_id"], plan_id=self.log.identity,
                     evidence_id=self.log.tip, verdict=verdict, mandatory_ok=ok,
+                    strategy=strategy(self.plan), effort=self.plan["effort"], sampled=sorted(sampled),
+                    repeated_coverage=coverage(self.spec, self.cases, repeated),
                     mandatory_missing=missing, stop=sorted(self.stop), release="NOT_AUTHORIZED",
                     independent_review="NOT_RUN", cases=rows, reductions=self.shrinks,
                     counts=dict(Counter(row["state"] for row in rows)),

@@ -8,12 +8,12 @@ from .change_spec import anchors, copy_json, engine_version, expected, integer, 
 from .contracts import digest, keys, label, require
 
 
-def make_plan(spec, oracle, targets, *, budget=100, timeout_ms=30000, policy="explore",
-              seed=0, independent_count=1, shrink=0, reviews=(), replay=(),
+def make_plan(spec, oracle, targets, *, budget=100, timeout_ms=30000, policy="guided",
+              seed=0, independent_count=1, shrink=0, reviews=(), replay=(), effort="strict",
               run_id=None, stamp=None):
     plan = copy_json(dict(schema="qe-run/1", engine=engine_version(), spec=spec, oracle=oracle,
                           targets=[t.identity() for t in targets], budget=budget,
-                          timeout_ms=timeout_ms, policy=policy, seed=seed, shrink=shrink,
+                          timeout_ms=timeout_ms, policy=policy, seed=seed, shrink=shrink, effort=effort,
                           independent_count=independent_count, reviews=list(reviews),
                           replay=list(replay), run_id=run_id or uuid4().hex,
                           stamp=stamp or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
@@ -25,10 +25,19 @@ def price(plan, case):
     return 2 * sum(case.cost + (t["transport"] == "loopback") for t in plan["targets"])
 
 
+def strategy(plan):
+    if plan["policy"] != "guided":
+        return plan["policy"]
+    flows = plan["spec"]["flows"]
+    if any(f["mode"] == "sequence" or f.get("emphasis", "neutral") != "neutral" for f in flows):
+        return "explore"
+    return "auto"
+
+
 def prepare(plan):
     keys(plan, ("schema", "engine", "spec", "oracle", "targets", "budget", "timeout_ms",
                 "policy", "seed", "independent_count", "shrink", "reviews", "replay",
-                "run_id", "stamp"))
+                "run_id", "stamp", "effort"))
     require(plan["schema"] == "qe-run/1" and plan["engine"] == engine_version(),
             "unsupported plan or different engine")
     label(plan["run_id"])
@@ -39,7 +48,8 @@ def prepare(plan):
     integer(plan["seed"], 0, 2**32-1)
     integer(plan["independent_count"], 0, 2048)
     integer(plan["shrink"], 0, plan["budget"])
-    require(plan["policy"] in POLICIES, "unsupported selection policy")
+    require(plan["policy"] in (*POLICIES, "guided"), "unsupported selection policy")
+    require(plan["effort"] in ("strict", "triage"), "unknown confirmation mode")
     targets = plan["targets"]
     require(type(targets) is list and 1 <= len(targets) <= 2, "one or two builds required")
     for t in targets:
@@ -80,6 +90,7 @@ def preview(plan):
         if gap:
             missing[cid] = sorted(gap)
     return dict(plan_id=digest(plan), candidates=len(cases), mandatory=fixed,
+                strategy=strategy(plan), effort=plan["effort"],
                 mandatory_calls=minimum, independent=sample, independent_calls=protected,
                 budget=plan["budget"], timeout_ms=plan["timeout_ms"],
                 fits=minimum+protected <= plan["budget"], no_oracle=missing,

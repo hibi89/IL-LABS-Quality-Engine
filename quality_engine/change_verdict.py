@@ -3,7 +3,17 @@ from .change_spec import expected
 from .contracts import canonical
 
 
-def judge(case, flow, samples, rules, approved):
+def clean_screen(case, flow, samples, rules):
+    """Repeat anything except a fully specified, identical, single clean response."""
+    answers = expected(rules, case)
+    if {r["field"] for r in answers.values()} != set(flow["fields"]):
+        return False
+    reference = {r["field"]: r["value"] for r in answers.values()}
+    return all(len(group) == 1 and group[0]["status"] == "ok"
+               and canonical(reference) == canonical(group[0]["value"]) for group in samples)
+
+
+def judge(case, flow, samples, rules, approved, *, single=False):
     answers = expected(rules, case)
     bound = {entry["field"] for entry in answers.values()}
     missing = sorted(set(flow["fields"]) - bound)
@@ -12,7 +22,7 @@ def judge(case, flow, samples, rules, approved):
     evidence = []
     for trials in samples:
         successful = [s["value"] for s in trials if s["status"] == "ok"]
-        status = ("unknown" if len(successful) < 2 else
+        status = ("sampled" if single else "unknown" if len(successful) < 2 else
                   "flaky" if canonical(successful[0]) != canonical(successful[1]) else "stable")
         evidence.append(status)
         value = successful[0] if status == "stable" else None
@@ -25,7 +35,9 @@ def judge(case, flow, samples, rules, approved):
     after = failures[-1]
     changed = len(values) == 2 and canonical(values[0]) != canonical(values[-1])
     recurring = sorted(set(approved) & set(after))
-    if values[-1] is None:
+    if single:
+        state = "sampled"
+    elif values[-1] is None:
         state = evidence[-1]
     elif recurring:
         state = "recurrence"
@@ -57,7 +69,7 @@ def summarize(rows, pending, stopped):
     if any(r["failed"] for r in rows):
         verdict = "HOLD"
     elif not mandatory_ok or stopped or not rows or any(
-            r["state"] not in ("pass", "fixed") for r in rows):
+            r["state"] not in ("pass", "fixed", "sampled") for r in rows):
         verdict = "INCOMPLETE"
     else:
         verdict = "PASS"

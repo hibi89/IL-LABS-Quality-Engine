@@ -46,7 +46,9 @@ def register(subcommands):
         p.add_argument("--bank", type=Path, help="existing approved regression bank")
         if name != "replay":
             p.add_argument("--seed", type=int, default=0)
-            p.add_argument("--policy", choices=POLICIES, default="explore")
+            p.add_argument("--policy", choices=(*POLICIES, "guided"), default="guided")
+            p.add_argument("--effort", choices=("strict", "triage"), default="strict",
+                           help="triage can leave clean extra query samples unconfirmed")
             p.add_argument("--independent", type=int, default=1, help="protected extra probes")
             p.add_argument("--shrink", type=int,
                            help="calls reserved for one-switch reduction")
@@ -78,6 +80,7 @@ def _inputs(args):
     else:
         default = min(32, args.budget//4) if args.mode == "demo" else 0
         options.update(seed=args.seed, policy=args.policy, independent_count=args.independent,
+                       effort=args.effort,
                        shrink=default if args.shrink is None else args.shrink)
         if args.mode == "demo":
             spec, rules = shop()

@@ -9,7 +9,8 @@ from .plan_events import test_plan
 STATES = {
     "recurrence": "승인 사례 재발", "regression": "새 회귀", "existing": "기존 위반",
     "violation": "규칙 위반", "flaky": "간헐적 현상", "unknown": "판정 보류",
-    "review": "변경 검토", "repair_pending": "수정 검토 중", "fixed": "수정 확인", "pass": "통과",
+    "review": "변경 검토", "repair_pending": "수정 검토 중", "fixed": "수정 확인",
+    "sampled": "단회 관찰", "pass": "통과",
 }
 REASONS = {
     "approved": "등록한 회귀", "mandatory": "필수 조건", "pairs": "조합 보장",
@@ -27,7 +28,8 @@ def events(plan, result, target):
     cases, fixed, _, _ = prepare(plan)
     context = dict(run_id=plan["run_id"], tenant_alias=spec["tenant"],
                    source_kind=spec["source_kind"], input_version=spec["input_version"],
-                   policy_version="qe-v3." + plan["policy"], build_ref=target["build"],
+                   policy_version="qe-v3." + result["strategy"] + "." + plan["effort"],
+                   build_ref=target["build"],
                    engine_version=plan["engine"], plan_version=result["plan_id"], seed=plan["seed"])
     selected = dict(fixed)
     selected.update({r["id"]: r["reason"] for r in result["cases"]})
@@ -102,6 +104,8 @@ def _card(row, labels):
         table += f"<tr><td>{escape(field)} · {escape(key)}</td><td>{_val(expected)}</td>{cols}</tr>"
     basis = "필수" if row["mandatory"] else "추가"
     why = escape(REASONS.get(row["reason"], row["reason"]))
+    detail = ("단회 관찰입니다. 반복 안정성은 확인하지 않았습니다." if state == "sampled"
+              else "관찰값은 1차 / 2차 순서입니다.")
     return f"""<details class="card {shade}" data-state="{state}">
 <summary><b>{STATES[state]}</b><code>{escape(row['id'])}</code>
 <span>{basis} · {why} · {row['calls']}회</span></summary>
@@ -109,7 +113,7 @@ def _card(row, labels):
 {f'<p>초기화 → {steps} → 상태 조회</p>' if steps else ''}
 <div class="scroll"><table><thead><tr><th>관찰값 · 규칙</th><th>기대값</th>{headers}</tr></thead>
 <tbody>{table}</tbody></table></div>
-<small>관찰값은 1차 / 2차 순서입니다. 최초 호출 #{row['first_call']}</small></div></details>"""
+<small>{detail} 최초 호출 #{row['first_call']}</small></div></details>"""
 
 
 def html(plan, result):
@@ -145,10 +149,11 @@ def html(plan, result):
 <body><main><header><strong>IL LABS / QE</strong><span>V3　 변경 검사</span><time>{plan['stamp']}</time></header>
 <section class="hero"><div class="kicker">{escape(spec['project'])}　/　{'합성 입력' if spec['source_kind']=='synthetic' else '관측 입력'}</div>
 <h1 class="{verdict}">{VERDICTS[verdict]}</h1><p class="build">{' → '.join(escape(x) for x in labels)}</p>
-<p>필수 검사 {fixed}　·　선택 {len(cases)} / {n}건　·　{escape(plan['policy'])}</p>
+<p>필수 검사 {fixed}　·　선택 {len(cases)} / {n}건　·　{escape(result['strategy'])} / {plan['effort']}</p>
 {f'<p class="notice">{stops}</p>' if stops else ''}</section>
 <div class="tiles">{''.join(f'<div><span>{k}</span><b>{v}</b></div>' for k,v in tiles)}</div>
 <p class="note">입력별 사례 수입니다. 같은 원인이 여러 사례에 나타날 수 있습니다. 확인 범위는 선언한 입력과 규칙에 한정됩니다.</p>
+{f'<p class="note">단회 관찰 {len(result["sampled"])}건은 반복 안정성을 확인하지 않았습니다.</p>' if result["sampled"] else ''}
 <section><div class="line"><h2>판정과 재현 조건</h2><select aria-label="판정 필터"><option value="">전체 ({len(cases)})</option>{controls}</select></div>
 <p>기대값 출처　{provenance}</p>{cards or '<p>관측한 사례가 없습니다.</p>'}
 {f'<h3>조건 축소</h3><ul>{reduced}</ul><p>하나씩 끈 조건만 대조했습니다. 최소 조합은 보장하지 않습니다.</p>' if reduced else ''}</section>
