@@ -1,5 +1,9 @@
 ## QE V3 · 단독 실행 검증 · 2026-12-26 KST · feature/coverage-preserving-probes
 
+### 선택형 경로 검사
+
+시험 코드 86b3c73fbf1802fd278af41e3ef232f08727110a. [결과](docs/ROUTES-RESULTS.md) · [안내](docs/ROUTES.md). 제한 합성 계약에서 탐욕 1024회보다 1건 더 예산 안에 들어왔다. 5축에서는 탐욕 64회와 동률이다. 일반 우위와 독립 심사는 미확인이다. V3 기본 실행 경로는 그대로다.
+
 [실행 안내](docs/V3.md) · [합성 결과와 반례](docs/V3-RESULTS.md) · [사전 인수 기준](docs/V3-PLAN.md) · [재개 지점](HANDOFF.md)
 
 - 기준 `9bd9550d38b3002c4b474ae954951433882e618e`에서 분리했다. 실행 엔진 검증본 `fd5241009fefeb0e24b97f1af133b02cf1c714b8`에 수신기 대조 예제와 세 시험을 더한 코드가 `b611a123a2c052a6a3e326fa8ca2028481c913e2`다. 두 코드의 `quality_engine` 트리는 `c7234dd68497433c977f7d0da3d349e7c5b9ec09`로 동일하다. 후속 변경은 문서에 한한다.

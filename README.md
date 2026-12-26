@@ -1,5 +1,9 @@
 # IL LABS Quality Engine
 
+## 경로 검사 · 선택 기능
+
+[시작과 실행](docs/ROUTES.md) · [비교와 한계](docs/ROUTES-RESULTS.md). 변경 전후에 입력 쌍과 업무 경로를 함께 확인한다. 같은 보류 결과를 내는 조건을 분리하고, 누락 관찰을 대체할 후보와 필요한 검사 수를 제시한다.
+
 ## V3 · 변경한 코드가 다시 깨뜨린 동작 찾기
 
 [설치와 제품 연결](docs/V3.md) · [비교 결과와 놓치는 경우](docs/V3-RESULTS.md) · [단독 실행 검증 기록](STATUS.md)

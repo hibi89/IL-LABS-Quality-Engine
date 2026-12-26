@@ -1,5 +1,7 @@
 # 실험 원장
 
+[경로 검사 비교](docs/ROUTES-RESULTS.md) · [기본 5축](docs/ROUTES-PLAN.md) 126/150 · [제한 6축](docs/ROUTES-CONSTRAINTS.md) 144/150 · [관찰 보강](docs/ROUTES-REFINEMENT.md). 합성 계약의 예산 충족 수다.
+
 |실험 ID|대상|비교|상태|판정|
 |---|---|---|---|---|
 |QE10-001|순차 비교와 초기 시험 분산|기존 경로 및 기능별 제거 비교|측정|선택형 유지|
