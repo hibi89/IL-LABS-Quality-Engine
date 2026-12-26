@@ -213,7 +213,7 @@ def run(spec, oracle, targets, folder, *, bank=None, resume=False, stop_after=No
     require(expect_scope is None or expect_scope == scope_id(plan), "preflight scope changed")
     require(set(required_reviews) <= {digest(row) for row in plan["reviews"]},
             "replay requires the original review bank")
-    with journal(root, plan, resume=resume, stop_after=stop_after) as log:
+    with journal(root, plan, resume=resume, stop_after=stop_after, local_wal=True) as log:
         try:
             result = _Run(plan, log, targets).run()
         except Pause as pause:

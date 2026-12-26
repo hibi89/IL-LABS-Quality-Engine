@@ -165,7 +165,32 @@ class Journal:
 
 
 @contextmanager
-def journal(folder, plan, *, resume=False, stop_after=None):
+def _local_writer(db, enabled):
+    """Keep FULL synchronization on each commit and leave a single portable DB.
+
+    Switch only for the new local change runner. Other campaign formats keep
+    their existing writer. A failed return to DELETE makes the run unusable.
+    """
+    if not enabled:
+        yield
+        return
+    require(db.execute('PRAGMA journal_mode').fetchone() == ('delete',),
+            'unclean observation store, start fresh')
+    db.execute('PRAGMA locking_mode=EXCLUSIVE')
+    mode = db.execute('PRAGMA journal_mode=WAL').fetchone()[0]
+    require(mode in ('wal', 'delete'), 'unsupported local journal mode')
+    try:
+        require(db.execute('PRAGMA synchronous').fetchone() == (2,), 'FULL sync required')
+        yield
+    finally:
+        if db.in_transaction:
+            db.rollback()
+        require(db.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',),
+                'could not close the local journal')
+
+
+@contextmanager
+def journal(folder, plan, *, resume=False, stop_after=None, local_wal=False):
     require(stop_after is None or type(stop_after) is int and stop_after>=0,'invalid pause interval')
     root = Path(folder)
     if not resume:
@@ -175,6 +200,11 @@ def journal(folder, plan, *, resume=False, stop_after=None):
     for file in (path,lock):
         require(not file.is_symlink() and (file.is_file() if resume else not file.exists()),
                 'missing or unsafe journal')
+        if local_wal:
+            for suffix in ('-wal','-shm','-journal'):
+                extra = file.with_name(file.name+suffix)
+                require(not extra.is_symlink() and not extra.exists(),
+                        'unclean observation store, start fresh')
     identity = digest(plan)
     def connect(file):
         uri = file.resolve().as_uri()+('?mode=rw' if resume else '?mode=rwc')
@@ -199,6 +229,8 @@ def journal(folder, plan, *, resume=False, stop_after=None):
                 require(not spec.is_symlink() and spec.is_file() and
                         spec.stat().st_size<=8_000_000 and spec.read_bytes()==canonical(plan),
                         'plan mismatch')
-                yield Journal(db,identity,plan['budget'],stop_after)
+                log = Journal(db,identity,plan['budget'],stop_after)
+                with _local_writer(db, local_wal and not log.completed):
+                    yield log
     except (sqlite3.Error,KeyError,TypeError,RecursionError,Diverged) as exc:
         raise ValueError('invalid, busy or divergent journal') from exc

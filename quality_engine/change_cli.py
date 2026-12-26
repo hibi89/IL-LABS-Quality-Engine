@@ -175,6 +175,7 @@ def execute(args):
             "wrong oracle or input version": "Check the oracle spec_id and input version.",
             "plan mismatch": "Resume with the same options, builds, engine, bank and inputs.",
             "interrupted call with unknown outcome, start fresh": "Use an empty sandbox and a new output folder.",
+            "unclean observation store, start fresh": "Preserve the folder and use a fresh isolated sandbox.",
             "no completed evidence": "Complete or resume the run before verifying.",
         }
         hint = ("Use a new output folder." if isinstance(exc, FileExistsError) else
