@@ -66,11 +66,14 @@ def validate(spec):
     require(type(flows) is list and 1 <= len(flows) <= 8, "expected 1..8 flows")
     cases = {}
     for flow in flows:
-        keys(flow, ("id", "mode", "fields", "steps", "initial", "exclude"))
+        keys(flow, ("id", "mode", "fields", "steps", "initial", "exclude"), ("emphasis",))
         require(len(label(flow["id"])) <= 40, "use short flow aliases")
         names(flow["fields"], 1, 16)
         require(flow["mode"] in ("query", "sequence"), "unsupported flow")
         seq = flow["mode"] == "sequence"
+        if "emphasis" in flow:
+            require(not seq and len(axes) >= 5 and flow["emphasis"] in
+                    ("neutral", "enabled", "disabled"), "emphasis requires a 5..8 switch query")
         steps = flow["steps"]
         require(type(steps) is list and len(steps) <= 12, "invalid action list")
         if seq:

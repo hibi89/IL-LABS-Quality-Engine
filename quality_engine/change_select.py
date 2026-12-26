@@ -3,6 +3,7 @@ from collections import Counter
 from random import Random
 
 from .adaptive import _patterns, schedule
+from .change_order import flag_order
 from .coverage_screen import screen
 from .routing import route
 
@@ -66,6 +67,12 @@ def search(spec, cases, policy, seed, previous, visit):
     spent, counts, novelty = Counter(), Counter(), Counter()
     max_steps = {name: max(len(c.steps) for c in order if c.flow == name) for name in names}
     last_new = {}
+    templates = {}
+    gate = {name: {} for name in names}
+    for i, f in enumerate(spec["flows"]):
+        if d >= 5 and f["mode"] == "query":
+            masks = flag_order(d, seed+i, f.get("emphasis", "neutral"))
+            templates[f["id"]] = {m: -n for n, m in enumerate(masks)}
 
     def update(case, observation):
         flow = case.flow
@@ -76,6 +83,8 @@ def search(spec, cases, policy, seed, previous, visit):
         if policy == "static" or observation[0] != "ok":
             return
         signature = observation[2]
+        if flow in templates:
+            gate[flow][case.mask] = signature
         if signature not in signatures[flow]:
             novelty[flow] += 1
             last_new[flow] = case.mask
@@ -114,10 +123,34 @@ def search(spec, cases, policy, seed, previous, visit):
                         and (mask ^ reference).bit_count() == 1)
             return (contrast, *gains, -abs(d - 2 * weight), -case.cost)
 
-        selected = max((c for c in remaining.values() if c.flow == flow), key=rank)
-        reason = ("state_path" if selected.sequence else "boundary") if not counts[flow] else (
-            "control" if counts[flow] == 1 else "isolation" if plateau else
-            "neighbor" if rank(selected)[0] else "coverage")
+        pool = [c for c in remaining.values() if c.flow == flow]
+        if flow in templates:
+            selected = max(pool, key=lambda c: templates[flow][c.mask])
+            reason = "coverage"
+            # A gate may hide every variation except the all-off or all-on
+            # baseline. Check the controls before attributing any dominance.
+            table = gate[flow]
+            endpoints = (0, (1 << d)-1)
+            interior = [v for k, v in table.items() if k not in endpoints]
+            if len(interior) >= 3:
+                common, freq = Counter(interior).most_common(1)[0]
+                if freq == len(interior):
+                    for anchor in endpoints:
+                        if anchor not in table:
+                            control = next((c for c in pool if c.mask == anchor), None)
+                            if control:
+                                selected, reason = control, "control"
+                                break
+                        elif table[anchor] != common:
+                            neighbors = [c for c in pool if (c.mask ^ anchor).bit_count() == 1]
+                            if neighbors:
+                                selected, reason = neighbors[0], "isolation"
+                                break
+        else:
+            selected = max(pool, key=rank)
+            reason = ("state_path" if selected.sequence else "boundary") if not counts[flow] else (
+                "control" if counts[flow] == 1 else "isolation" if plateau else
+                "neighbor" if rank(selected)[0] else "coverage")
         item = visit(selected, reason)
         if item is None:
             break
