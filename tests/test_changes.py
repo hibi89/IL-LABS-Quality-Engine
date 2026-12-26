@@ -3,7 +3,6 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
 
 from quality_engine.change_adapter import Target, from_recording
 from quality_engine.change_demo import STAGES, shop, target, recording

@@ -37,11 +37,18 @@ class Command(TestCase):
         self.cli(1, "demo", "--out", broken)
         self.cli(2, "demo", "--out", broken)
         self.cli(0, "verify", broken)
+        self.assertEqual(self.cli(1, "summary", broken),
+                         (broken/"final/ci.md").read_text(encoding="utf8"))
         self.cli(0, "replay", broken/"final/replay.json", "--shop", "repair", "--out", repair)
         self.cli(0, "approve", repair, "--bank", bank, "--case", "order.3",
                  "--reviewer", "reviewer", "--ticket", "ticket")
         self.cli(1, "demo", "--stage", "again", "--bank", bank, "--out", again)
         self.assertIn("recurrence", read(again/"final/report.json")["counts"])
+        self.cli(0, "history", broken, repair, again, "--out", self.root/"checkpoint")
+        history = read(self.root/"checkpoint/history.json")
+        self.assertEqual(history["cases"]["order.3"], ["regression","fixed","recurrence"])
+        self.cli(2, "history", broken, broken, "--out", self.root/"duplicate")
+        self.cli(3, "history", broken, again, "--out", self.root/"disconnected")
         for index in (0, 1):
             self.cli(0, "receive", again, again/f"final/plans-{index}.json",
                      "--target", index, "--ledger", self.root/"in.sqlite")

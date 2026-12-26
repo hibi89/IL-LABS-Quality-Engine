@@ -13,12 +13,17 @@ from .change_select import POLICIES
 from .change_spec import validate, validate_rules
 from .contracts import pretty, read, require
 
+EXIT = {"PASS": 0, "HOLD": 1, "INCOMPLETE": 3, "PAUSED": 3}
+
 
 def register(subcommands):
     sub = subcommands.add_parser("v3", help="standalone paired change checks")
     cmd = sub.add_subparsers(dest="mode", required=True)
     init = cmd.add_parser("init", help="write a synthetic project, rules and three example recordings")
     init.add_argument("--out", type=Path, required=True)
+    history = cmd.add_parser("history", help="review verified runs in chronological order")
+    history.add_argument("folders", type=Path, nargs="+")
+    history.add_argument("--out", type=Path, required=True)
     for name, help_text in (("demo", "run the in-memory checkout example"),
                             ("plan", "show controls, observable scope and costs, with no target calls"),
                             ("run", "check recordings or explicit test endpoints"),
@@ -57,6 +62,7 @@ def register(subcommands):
             p.add_argument("--resume", action="store_true")
             p.add_argument("--stop-after", type=int, help="pause at a trial boundary")
     for name, help_text in (("verify", "recompute a completed run from local evidence"),
+                            ("summary", "print verified CI counts and return the original verdict code"),
                             ("approve", "add a reviewed repair to a local regression bank"),
                             ("receive", "check a projected test_plan file against a verified run")):
         p = cmd.add_parser(name, help=help_text)
@@ -104,6 +110,11 @@ def _inputs(args):
 
 def execute(args):
     try:
+        if args.mode == "history":
+            from .change_history import write_history
+            history = write_history(args.folders, args.out)
+            print("HISTORY |", args.out / "index.html")
+            return 0 if history["continuous"] else 3
         if args.mode == "init":
             spec, rules = shop()
             args.out.mkdir(parents=True, exist_ok=False)
@@ -114,8 +125,12 @@ def execute(args):
                     stream.write(pretty(data))
             print("SYNTHETIC |", args.out)
             return 0
-        if args.mode == "verify":
+        if args.mode in ("verify", "summary"):
             _, result = verify(args.folder)
+            if args.mode == "summary":
+                from .change_report import ci_summary
+                print(ci_summary(result), end="")
+                return EXIT[result["verdict"]]
             print("VERIFIED |", result["verdict"], "|", result["evidence_id"])
             return 0
         if args.mode == "approve":
@@ -138,7 +153,7 @@ def execute(args):
         code = result["verdict"]
         print(code, "|", result["costs"]["calls"], "calls |",
               args.out if code == "PAUSED" else args.out / "final" / "report.html")
-        return {"PASS": 0, "HOLD": 1, "INCOMPLETE": 3, "PAUSED": 3}[code]
+        return EXIT[code]
     except (ValueError, TypeError, OSError, KeyError, RecursionError, IndexError) as exc:
         # Do not print unknown keys or product response strings in CI logs.
         print("Invalid V3 configuration, path or evidence.", type(exc).__name__, file=sys.stderr)

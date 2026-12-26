@@ -67,13 +67,15 @@ def unpack_replay(envelope):
 
 def ci_summary(result):
     c = result["counts"]
+    required = len(result["mandatory_missing"]) + sum(r["mandatory"] for r in result["cases"])
     lines = ["### QE · " + result["verdict"], "",
              "| Check | Count |", "| --- | ---: |"]
     lines.extend(f"| {key} | {c[key]} |" for key in STATES if key in c)
     lines += [f"| Calls | {result['costs']['calls']} |",
               f"| Mandatory missing | {len(result['mandatory_missing'])} |",
               f"| Unmeasured | {len(result['unmeasured'])} |", "",
-              "Mandatory checks " + ("passed." if result["mandatory_ok"] else "incomplete or failed."),
+              "Mandatory checks " + ("not specified." if not required else
+                                     "passed." if result["mandatory_ok"] else "incomplete or failed."),
               "Local evidence only. No release authorization.", ""]
     return "\n".join(lines)
 
@@ -86,7 +88,7 @@ def _val(value):
     return escape(str(value))
 
 
-def _card(row, labels):
+def _card(row, labels, expanded=False):
     state = row["state"]
     shade = "bad" if row["failed"] else ("good" if state in ("pass", "fixed") else "warn")
     inputs = " · ".join(f"{escape(k)}={int(v)}" for k, v in row["inputs"].items())
@@ -97,23 +99,48 @@ def _card(row, labels):
     fields.extend((field, "—", None) for field in row["missing"])
     for field, key, expected in fields:
         cols = ""
-        for samples in row["samples"]:
+        for i, samples in enumerate(row["samples"]):
             vals = [_val(trial["value"][field]) if trial["status"] == "ok"
                     else escape(trial["status"]) for trial in samples]
-            cols += "<td>" + " / ".join(vals or ["미실행"]) + "</td>"
+            failed = row["failed"] if i == len(labels)-1 else row["before_failed"]
+            style = ' class="mismatch"' if key in failed else ""
+            cols += f"<td{style}>" + " / ".join(vals or ["미실행"]) + "</td>"
         table += f"<tr><td>{escape(field)} · {escape(key)}</td><td>{_val(expected)}</td>{cols}</tr>"
     basis = "필수" if row["mandatory"] else "추가"
     why = escape(REASONS.get(row["reason"], row["reason"]))
     detail = ("단회 관찰입니다. 반복 안정성은 확인하지 않았습니다." if state == "sampled"
               else "관찰값은 1차 / 2차 순서입니다.")
-    return f"""<details class="card {shade}" data-state="{state}">
+    return f"""<details class="card {shade}" data-state="{state}"{' open' if expanded else ''}>
 <summary><b>{STATES[state]}</b><code>{escape(row['id'])}</code>
 <span>{basis} · {why} · {row['calls']}회</span></summary>
 <div class="body"><div class="muted">입력</div><code>{inputs}</code>
 {f'<p>초기화 → {steps} → 상태 조회</p>' if steps else ''}
-<div class="scroll"><table><thead><tr><th>관찰값 · 규칙</th><th>기대값</th>{headers}</tr></thead>
+<div class="scroll"><table class="observed"><thead><tr><th>관찰값 · 규칙</th><th>기대값</th>{headers}</tr></thead>
 <tbody>{table}</tbody></table></div>
 <small>{detail} 최초 호출 #{row['first_call']}</small></div></details>"""
+
+
+def _highlight(row):
+    if row["failed"]:
+        rule = row["failed"][0]
+        answer = row["expected"][rule]
+        field = answer["field"]
+        value = row["samples"][-1][0]["value"][field]
+        return (f'{escape(row["id"])} · {escape(field)}　기대 {_val(answer["value"])} / '
+                f'관측 {_val(value)}　·　2회 재현')
+    if row["state"] == "fixed":
+        rule = row["before_failed"][0]
+        field = row["expected"][rule]["field"]
+        values = [_val(group[0]["value"][field]) for group in row["samples"]]
+        return f'{escape(row["id"])} · {escape(field)}　수정 전 {values[0]} → 수정 후 {values[1]}'
+    return {"flaky": "반복했을 때 결과가 달라졌습니다. 초기 상태와 시점을 확인하세요.",
+            "review": "버전별 응답이 다릅니다. 기대값이 없는 항목을 검토하세요.",
+            "unknown": "관찰 기록 또는 기대값이 부족합니다. 해당 입력을 다시 확인하세요.",
+            "repair_pending": "수정 전후 차이는 확인했습니다. 필수 검사가 남아 있습니다."}.get(row["state"], "")
+
+
+def _time(value):
+    return escape(value[:16].replace("T", " ")) + " UTC"
 
 
 def html(plan, result):
@@ -128,8 +155,11 @@ def html(plan, result):
     failures = sum(bool(c["failed"]) for c in cases)
     tiles = [("재현된 위반 사례", failures), ("수정 확인", counts.get("fixed", 0)),
              ("미관측·불완전", len(result["unmeasured"])), ("호출 사용", f"{cost['calls']} / {cost['budget']}")]
-    cards = "".join(_card(row, labels) for row in sorted(
-        cases, key=lambda r: list(STATES).index(r["state"])))
+    ordered = sorted(cases, key=lambda r: (list(STATES).index(r["state"]),
+                                          r["mask"].bit_count(), r["first_call"]))
+    highlight = _highlight(ordered[0]) if ordered else ""
+    cards = "".join(_card(row, labels, i == 0 and bool(highlight))
+                    for i, row in enumerate(ordered))
     controls = "".join(f'<option value="{key}">{STATES[key]} ({counts[key]})</option>'
                        for key in STATES if key in counts)
     rows = "".join(f"<tr><td>{escape(name)}</td><td>{v['observed']} / {v['feasible']}</td>"
@@ -141,14 +171,17 @@ def html(plan, result):
     provenance = (escape(source["source"]) + " · " + escape(source["version"])) if source else "없음"
     stops = " · ".join(STOPS[s] for s in result["stop"])
     gaps = ", ".join(escape(c) for c in result["unmeasured"]) or "없음"
-    fixed = "충족" if result["mandatory_ok"] else "미충족"
+    required = len(result["mandatory_missing"]) + sum(r["mandatory"] for r in cases)
+    fixed = ("미지정" if not required else
+             f"{required}건 충족" if result["mandatory_ok"] else f"{required}건 중 미충족 있음")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>QE · {escape(spec['project'])} · {VERDICTS[verdict]}</title><style>{CSS}</style></head>
-<body><main><header><strong>IL LABS / QE</strong><span>V3　 변경 검사</span><time>{plan['stamp']}</time></header>
+<body><main><header><strong>IL LABS / QE</strong><span>V3　 변경 검사</span><time>{_time(plan['stamp'])}</time></header>
 <section class="hero"><div class="kicker">{escape(spec['project'])}　/　{'합성 입력' if spec['source_kind']=='synthetic' else '관측 입력'}</div>
 <h1 class="{verdict}">{VERDICTS[verdict]}</h1><p class="build">{' → '.join(escape(x) for x in labels)}</p>
+{f'<p class="signal">{highlight}</p>' if highlight else ''}
 <p>필수 검사 {fixed}　·　선택 {len(cases)} / {n}건　·　{escape(result['strategy'])} / {plan['effort']}</p>
 {f'<p class="notice">{stops}</p>' if stops else ''}</section>
 <div class="tiles">{''.join(f'<div><span>{k}</span><b>{v}</b></div>' for k,v in tiles)}</div>
