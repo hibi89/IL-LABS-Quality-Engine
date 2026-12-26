@@ -1,3 +1,7 @@
+## 독립 실행과 SOVIA 접점 · 2026-12-26 KST
+
+[설계 및 재현 명령](docs/SOVIA-QE.md) · 기준 cdd51d6, 실행 코드 ec631c3. 기존 교환 형식과 연구 원장은 유지한다. 새 디렉터리에서 examples.build_history를 실행한다. 공유 후보는 *.plans.json에 한정한다. 다음 단계는 별도 제품에서 독립 기대값 확보, Simulation Lab과 JSON 호환 검증, 파일 간 중복 방지와 필수 목록 누락 대조다. 공동 실행 NOT_RUN, 효과 UNASSESSED.
+
 ## 자동 선택 인계 · 2026-12-25 KST · feature/coverage-preserving-probes
 
 [자동 선택 실행](docs/AUTO.md) · [검증 결과](docs/AUTO-RESULTS.md). 시작 7c28536, 시험 동결 e04d91bae86fe497a6c14bd980d7abc060eae54e, 실행 엔진 21ccf5b9042544a91e0bc44336ef67f90fb4eec4, 시연 코드 6057e47c054c77b20c6cea57916d43cd548b050f. 캠페인과 exchange의 policy에 auto를 지정한다. 기존 기본 정책은 legacy7이다.
