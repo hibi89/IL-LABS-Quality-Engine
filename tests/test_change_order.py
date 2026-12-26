@@ -16,6 +16,15 @@ from quality_engine.contracts import digest
 
 
 class Orders(TestCase):
+    def test_historical_confirmation_entrypoints_stay_separate(self):
+        from examples import confirmation_study, change_confirmation_study, paired_costs
+        self.assertEqual(confirmation_study.REPS, range(6600, 6900))
+        self.assertIs(paired_costs.REPS, confirmation_study.REPS)
+        self.assertTrue(callable(confirmation_study.summary))
+        self.assertTrue(callable(confirmation_study.evaluate))
+        self.assertTrue(callable(change_confirmation_study.paired))
+        self.assertIsNot(confirmation_study, change_confirmation_study)
+
     def test_complement_handles_every_first_state_but_not_every_interaction(self):
         spec, _ = shop()
         spec["flows"] = spec["flows"][:1]
