@@ -42,7 +42,7 @@ def install(target):
 
     for item in OFFLINE:
         copy(root/item)
-    for folder in ('quality_engine','examples'):
+    for folder in ('quality_engine','quality_engine/routes','examples'):
         for path in sorted((root/folder).iterdir()):
             fixture = folder == 'examples' and path.suffix == '.json' and path.stem in FIXTURES
             if path.suffix != '.py' and not fixture:

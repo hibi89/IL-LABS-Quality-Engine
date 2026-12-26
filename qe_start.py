@@ -18,7 +18,8 @@ def check(root):
         raise ValueError("Invalid manifest.")
     expected = {"qe_start.py", "Start-QE.cmd", "START.html", "docs/V3.md",
                 "examples/change_walkthrough.py", "quality_engine/change_run.py"}
-    actual = {p.relative_to(root).as_posix() for folder in ("quality_engine", "examples")
+    expected.add("quality_engine/routes/__main__.py")
+    actual = {p.relative_to(root).as_posix() for folder in ("quality_engine", "quality_engine/routes", "examples")
               for p in (root/folder).glob("*.py")}
     if not (expected | actual) <= contents.keys():
         raise ValueError("Missing or unexpected program file.")
