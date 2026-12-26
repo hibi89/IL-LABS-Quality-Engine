@@ -1,5 +1,12 @@
 # Quick start
 
+For a paired change check on a simulated order, run
+`python -m examples.change_walkthrough --simulate-review --out runs/shop-01`.
+Open `runs/shop-01/history/index.html`. The three runs demonstrate detection,
+repair and recurrence. See [V3](V3.md) for local functions, recordings, loopback
+test services, repeat costs and CI exit codes. The guide below still applies
+to the original interface.
+
 Run from a checkout with Python 3.11 or later. No pip packages, server, accounts or network access are needed.
 
 ```sh

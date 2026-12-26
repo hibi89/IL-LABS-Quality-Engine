@@ -1,3 +1,34 @@
+## 단독 QE V3 · 2026-12-26 KST · feature/coverage-preserving-probes
+
+[현재 시험 결과](STATUS.md) · [설치 및 제품 연결](docs/V3.md) · [성능 비교](docs/V3-RESULTS.md) · [연동 경계](docs/SOVIA-QE.md)
+
+시작점은 `9bd9550d38b3002c4b474ae954951433882e618e`다. 실제 검증한 코드 `b611a123a2c052a6a3e326fa8ca2028481c913e2`와 이후의 안내·시험 기록 커밋을 구분한다. V3-01~08은 [인수 기준](docs/V3-PLAN.md)에 따라 단독 범위에서 검증했다. QE-W03~08과 AC-01~12의 명령, 근거와 한계는 [기존 V2 기록](STATUS.md)에 남아 있다.
+
+### 첫 실행과 확인
+
+```powershell
+python -m compileall -q quality_engine examples tests
+python -m unittest discover -v
+python -m examples.change_walkthrough --simulate-review --out runs/shop-01
+python -m quality_engine v3 verify runs/shop-01/01-detection
+python -m quality_engine v3 summary runs/shop-01/01-detection
+```
+
+새 경로를 사용한다. 마지막 명령은 재현된 합성 오류로 1을 반환한다. 그 앞 `verify`의 0은 증거 일치를 뜻한다. `runs/shop-01/history/index.html`에서 주문 사례가 회귀 → 수정 확인 → 재발로 이어진다. CLI의 2는 잘못된 입력·경로·증거, 3은 미완료·일시 정지·이력 단절을 나타낸다. 단독 설치는 `python install_local.py ../qe-local`로 준비한다.
+
+### 중단·교체 시
+
+- 실행 폴더의 계획, SQLite 두 파일과 `final`을 함께 보존한다. 일시 정지한 시험은 원래 플래그에서 `--stop-after`를 제거하고 `--resume`을 추가한다. 알 수 없는 쓰기, 불완전한 저널, 바뀐 계획은 보류한다. 새 격리 환경에서 다시 실행한다.
+- 같은 판본의 `--extend`는 반복 확인이 끝난 안정적 조회에서만 사용한다. 고정·검토·독립 사례는 다시 호출한다. 판본 이름을 재사용하면 놓칠 수 있다. 이전 실행과 새 판본을 비교할 때는 `replay`로 별도 관찰을 수집한다.
+- 기존 증거의 `verify`에는 그때의 엔진이 필요하다. 재현에 원래 검토 목록이 필요한 실행은 같은 `--bank`로 연결한다. 규칙 변경은 별도 검토 범위다. 승인 목록의 사본이나 지문으로 외부 신원을 인증하지 않는다.
+- 주문 시연의 검토는 합성 입력 전용이다. 실제 필수 등록에는 별도 검토가 필요하다. GitHub용 `summary`만 집계용으로 사용하고 제품 입력·관찰·정답·HTML·원본 실행 폴더와 개인별 자료는 로컬에 남긴다. 모델 연결, 실제 전송, 운영 실행과 배포 권한은 없다.
+
+### 연구 기록과 다음 대조
+
+1. [순서](docs/V3-STUDY.md)·[반복 비용](docs/V3-TRIAGE.md)·[부분 반품](docs/V3-REFUNDS.md)·[추가 조회](docs/V3-EXTEND.md)의 고정 조건과 [재현 명령](docs/V3-RESULTS.md#재현-방법)을 대조한다. 기존 연구는 `examples.confirmation_study`, V3 비용 비교는 `examples.change_confirmation_study`다. 입력 순서와 비용 정책을 섞어 개선폭을 과장하지 않는다.
+2. 새 제품군에는 시드와 평가 기간을 분리하고 고정 표본, 최초 재현 비용, 간헐 신호 손실과 오탐을 함께 보고한다. 새 서비스에서는 성공 응답과 저장 상태의 일치를 각각 규칙으로 확인한다. 검증에 쓴 개발 자료를 독립 평가로 재사용하지 않는다.
+3. SOVIA가 독립 수신기를 준비하면 `python -m examples.plan_profile --out runs/profile`의 합성 파일을 읽어 별도 결과를 만든 뒤 `python -m examples.plan_profile --responses <결과파일>`로 확인한다. 생성된 expected 파일은 자체 대조용이다. ML군은 실제 유효한 예측이 확보될 때까지 NOT_RUN이다. 다음 공동 검증은 Simulation Lab의 별도 정답과 필수·독립 표본 보존, 누락·역전·기간 변경에서의 동등성, 순편익 기준과 독립 검토를 포함한다.
+
 ## 독립 실행과 SOVIA 접점 · 2026-12-26 KST
 
 [설계 및 재현 명령](docs/SOVIA-QE.md) · 기준 cdd51d6, 실행 코드 ec631c3. 기존 교환 형식과 연구 원장은 유지한다. 새 디렉터리에서 examples.build_history를 실행한다. 공유 후보는 *.plans.json에 한정한다. 다음 단계는 별도 제품에서 독립 기대값 확보, Simulation Lab과 JSON 호환 검증, 파일 간 중복 방지와 필수 목록 누락 대조다. 공동 실행 NOT_RUN, 효과 UNASSESSED.

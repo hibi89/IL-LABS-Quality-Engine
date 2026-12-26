@@ -1,6 +1,6 @@
 # 독립 QE V3 · 실행 전 인수 기준
 
-기준 커밋 9bd9550d38b3002c4b474ae954951433882e618e. 2026-12-26 KST. [V2](QE_V2_FINAL.md), [기존 결과](AUTO-RESULTS.md), [SOVIA 접점](SOVIA-QE.md)을 보존한다. 이번 범위는 로컬 제품, 격리 시험 API, 코드 변경 때 다시 실행할 회귀 사례다. ML 학습·실서비스 연결·승인·배포 권한은 포함하지 않는다.
+기준 커밋 9bd9550d38b3002c4b474ae954951433882e618e. 2026-12-26 KST. [V2](https://github.com/hibi89/IL-LABS-Quality-Engine/blob/9bd9550d38b3002c4b474ae954951433882e618e/docs/QE_V2_FINAL.md), [기존 결과](https://github.com/hibi89/IL-LABS-Quality-Engine/blob/9bd9550d38b3002c4b474ae954951433882e618e/docs/AUTO-RESULTS.md), [SOVIA 접점](https://github.com/hibi89/IL-LABS-Quality-Engine/blob/9bd9550d38b3002c4b474ae954951433882e618e/docs/SOVIA-QE.md)을 보존한다. 이번 범위는 로컬 제품, 격리 시험 API, 코드 변경 때 다시 실행할 회귀 사례다. ML 학습·실서비스 연결·승인·배포 권한은 포함하지 않는다.
 
 ## 고정할 완료 조건
 

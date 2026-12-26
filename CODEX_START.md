@@ -1,5 +1,7 @@
 # QE V2 · Codex 개발 인계서
 
+> **V3 후속 작업** · [독립 변경 검사](docs/V3.md) · [선등록과 인수 조건](docs/V3-PLAN.md) · [실험 결과](docs/V3-RESULTS.md) · [최근 상태](STATUS.md) · [재개 지점](HANDOFF.md). 아래 V2 작업 지시와 과거 연구 이력을 보존한다. V3 코드를 변경하면 새 폴더에서 관찰을 수집한다.
+
 > **실행 후 재개** · 이 문서 아래는 최초 작업 지시다. 현재 결과는 [STATUS](STATUS.md)와 [HANDOFF](HANDOFF.md) 맨 위에서 확인한다. [V2 사용법](docs/COVERAGE.md)
 
 **실행 대상** [hibi89/IL-LABS-Quality-Engine](https://github.com/hibi89/IL-LABS-Quality-Engine/tree/feature/coverage-preserving-probes) · `feature/coverage-preserving-probes` · 2026-12-25 KST

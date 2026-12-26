@@ -1,3 +1,26 @@
+## QE V3 · 단독 실행 검증 · 2026-12-26 KST · feature/coverage-preserving-probes
+
+[실행 안내](docs/V3.md) · [합성 결과와 반례](docs/V3-RESULTS.md) · [사전 인수 기준](docs/V3-PLAN.md) · [재개 지점](HANDOFF.md)
+
+- 기준 `9bd9550d38b3002c4b474ae954951433882e618e`에서 분리했다. 실행 엔진 검증본 `fd5241009fefeb0e24b97f1af133b02cf1c714b8`에 수신기 대조 예제와 세 시험을 더한 코드가 `b611a123a2c052a6a3e326fa8ca2028481c913e2`다. 두 코드의 `quality_engine` 트리는 `c7234dd68497433c977f7d0da3d349e7c5b9ec09`로 동일하다. 후속 변경은 문서에 한한다.
+- Python 3.11.9와 3.13.17, Windows에서 각 고정 사본에 `python -m compileall -q quality_engine examples tests`와 `python -m unittest discover -v`를 실행했다. 앞 코드 각 533건, 최종 코드 각 536건 통과. 격리 환경에서 발생한 하드 링크 생성 권한 오류와 초기 3.13 하위 명령의 15초 초과는 시험 한도를 유지한 채 일반 Windows에서 다시 확인했다.
+- `demo`의 회귀 HOLD와 수정 PASS, README의 SQLite 세 명령 결과 PASS, `examples.witness_study`와 `examples.probe_study`의 합계 10개 파일이 두 버전의 기존 보관본과 바이트 단위로 일치했다. V2 설계·검산·실행·복원, auto 예제와 네 판본 이력을 재실행했다. 기존 `examples.confirmation_study`와 연구 자료를 유지했고 QE15-013 관찰 157,500행에서 요약 600행·비용 8행이 일치했다.
+- QE-W03~W08과 AC-01~12는 아래 V2의 판정과 명령을 보존한다. 이번 검사는 V3-01~08과 기존 기능 회귀에 한정한다. 별도 업무 인수, 독립 감사, 정책 승격과 출시 권한은 없다.
+- Windows PowerShell 5.1에서 설치본 안내의 명령 19개와 종료 코드를 확인했다. 로컬 함수 예제와 격리 HTTP 시험을 포함한 8개 실행을 다시 검산했다. 단일점 주입은 1,026회 직접 실행하고 각 위치별 결과를 원래 비교와 대조했다.
+
+| 항목 | 단독 실행에서 확인한 내용 | 재현 명령 또는 증거 |
+|---|---|---|
+| V3-01 | 기존 인수 기록에 따른 격리 제품의 실패·수정·후속 판본과 과거판 재투입을 대조했다. 재투입은 실사용 재발로 더하지 않았다. | 제품 증거는 비공개로 보존한다. 공개 재현에는 `python -m examples.change_walkthrough --simulate-review --out runs/shop-01`을 사용한다. |
+| V3-02 | 로컬 함수와 기록 파일, 실제 루프백 시험 경로를 대조했다. 항목·비용·입력 판본·포트·검토 기록이 계획과 다르면 첫 호출 전에 거부한다. | `python -m unittest tests.test_change_cli tests.test_changes` |
+| V3-03 | 반복되는 위반은 별도 필드의 값이 흔들려도 보존한다. 정답 누락, 기준판 미확인, 초기화 실패, 간헐 신호와 안정적 재현을 구분했다. | `python -m unittest tests.test_change_signals` |
+| V3-04 | 증거를 복원하고 선택·판정·비용을 다시 검산했다. 명시한 중단은 재개하며 결과를 모르는 쓰기는 재시도하지 않는다. | `python -m unittest tests.test_change_journal tests.test_change_extension` |
+| V3-05 | 재현된 위반과 수정 후 통과, 필수 완료, 명시적 검토가 있어야 등록한다. 중복 등록, 원래 검토 목록 누락과 범위 교체를 대조했다. | `python -m unittest tests.test_changes tests.test_change_cli` |
+| V3-06 | 입력 순서 7개, 조합과 제외 조건, 한도와 축소를 대조했다. 331개 명세·498개 동작에서 고정 전후 4,634번 충분한 예산으로 허용 입력 전체를 순회했다. | `python -m unittest tests.test_change_domain tests.test_change_order tests.test_change_signals` · [선택과 비용 비교](docs/V3-RESULTS.md) |
+| V3-07 | 고정·독립 항목, 전송 중복과 충돌, 판본·조직 경계를 확인했다. 합성 파일 24개에서 신규 2개, 재수신 3개, 격리 19개였다. | `python -m examples.plan_profile --out runs/profile` · `python -m unittest tests.test_plan_events tests.test_change_profile tests.test_refund_check` |
+| V3-08 | 새 설치 두 곳에서 Python 간 양방향 검산, 재개, 재현, 결과 코드 및 요약 대조 64개 동작을 확인했다. 한글 폴더와 Windows 실행기·오프라인 보고서도 점검했다. 16개 HTML의 너비 320·390·768·1280픽셀에서 배치와 필터를 확인했다. | `python -m unittest tests.test_change_install tests.test_change_cli` · [설치](docs/V3.md#독립-설치) |
+
+**판정의 범위**는 지원하는 제한 입력과 실제로 관찰한 사례다. 기존 캠페인의 기본값 legacy7을 유지한다. V3의 일반 조회는 auto, 순차 동작이나 방향이 명시된 대규모 조회는 explore로 배분하고 두 번 관찰한다. 간헐 신호 손실과 분포별 역전이 있어 비용 절감 옵션은 자동 승격하지 않았다. 미사용 제품군의 일반화와 경제성은 미확인이다. [SOVIA](docs/SOVIA-QE.md)의 외부 수신기·별도 정답표·ML군과 운영 비교는 NOT_RUN이다.
+
 ## SOVIA 설계 대조와 QE 단독 검증 · 2026-12-26 KST
 
 [범위와 실행법](docs/SOVIA-QE.md) · ec631c304ce8b3037b78ef8f4121a249c4c3bf7d에서 Python 3.11과 3.13 각각 compileall 및 전체 486건 통과. 회귀 HOLD, 수정 PASS, SQLite PASS의 JSON 보고서 6개가 각 환경의 기존 보관본과 일치했다. 별도 설치한 3.11에서 계획 4묶음을 읽었다.
