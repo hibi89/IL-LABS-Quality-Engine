@@ -7,7 +7,7 @@ from .contracts import canonical, decode_json, digest, keys, label, require
 from .plan_events import accept_batch
 
 
-def _store(path, kind, additions=(), *, create=False):
+def _store(path, kind, additions=(), *, create=False, validate_prior=None):
     # A missing previously named bank is an error. Only an explicit intake may create it.
     p = Path(path)
     require(not p.is_symlink() and (p.is_file() or (create and not p.exists())),
@@ -36,6 +36,8 @@ def _store(path, kind, additions=(), *, create=False):
             require(db.execute("SELECT * FROM meta").fetchall() == [(kind, tip)],
                     "missing or incompatible receipts")
             prior = len(entries)
+            if validate_prior is not None:
+                validate_prior(list(entries.values()))
             for row in additions:
                 event = label(row["event_id"])
                 if event in entries:
@@ -60,7 +62,16 @@ def receive(path, records, context, trusted):
     require(all(row["case_id"] in index for row in expected if row["mandatory"]),
             "missing mandatory case")
     require(index == {row["case_id"]: row for row in expected}, "plan or budget mismatch")
-    _, added = _store(path, "plans", rows, create=True)
+    def validate_prior(prior):
+        old = [row for row in prior if row["run_id"] == context["run_id"]]
+        common = ("tenant_alias", "input_version", "policy_version", "source_kind",
+                  "engine_version", "seed", "plan_version")
+        require(all(row[k] == context[k] for k in common for row in old),
+                "incompatible batches under one run ID")
+        previous = {r["case_id"]: r for r in old if r["build_ref"] == context["build_ref"]}
+        require(not previous or previous == index, "different inputs for a recorded build")
+
+    _, added = _store(path, "plans", rows, create=True, validate_prior=validate_prior)
     return dict(added=added, repeated=len(rows)-added)
 
 
@@ -105,10 +116,10 @@ def approve(folder, path, case_id, reviewer, ticket):
                failed=plan["targets"][0]["build"], repaired=plan["targets"][-1]["build"],
                proof=digest(result), rules=case["before_failed"])
     check_reviews(plan["spec"], plan["oracle"], [row])
-    if Path(path).exists():
-        prior = reviews(path, plan["spec"], plan["oracle"])
+    def validate_prior(prior):
+        check_reviews(plan["spec"], plan["oracle"], prior)
         tested = {r["id"] for r in result["cases"] if r["mandatory"]}
         require(all(r["case_id"] in tested or r["run_id"] == plan["run_id"] for r in prior),
                 "repeat with the current review bank before adding another repair")
-    _, added = _store(path, "reviews", [row], create=True)
+    _, added = _store(path, "reviews", [row], create=True, validate_prior=validate_prior)
     return dict(added=added, receipt=row)

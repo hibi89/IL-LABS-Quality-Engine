@@ -1,4 +1,4 @@
-"""CLI. No subprocesses, network, dynamic plugins, or writes outside the new output folder."""
+"""Offline CLI. V3 also supports explicitly selected loopback test adapters and local banks."""
 import argparse
 import csv
 import io

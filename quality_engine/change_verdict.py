@@ -9,12 +9,13 @@ def judge(case, flow, samples, rules, approved):
     missing = sorted(set(flow["fields"]) - bound)
     values = []
     failures = []
-    unstable = False
+    evidence = []
     for trials in samples:
         successful = [s["value"] for s in trials if s["status"] == "ok"]
-        if len(successful) == 2 and canonical(successful[0]) != canonical(successful[1]):
-            unstable = True
-        value = successful[0] if len(successful) == 2 else None
+        status = ("unknown" if len(successful) < 2 else
+                  "flaky" if canonical(successful[0]) != canonical(successful[1]) else "stable")
+        evidence.append(status)
+        value = successful[0] if status == "stable" else None
         values.append(value)
         failures.append(sorted(
             key for key, rule in answers.items()
@@ -24,28 +25,26 @@ def judge(case, flow, samples, rules, approved):
     after = failures[-1]
     changed = len(values) == 2 and canonical(values[0]) != canonical(values[-1])
     recurring = sorted(set(approved) & set(after))
-    if unstable:
-        state = "flaky"
-    elif None in values:
-        state = "unknown"
+    if values[-1] is None:
+        state = evidence[-1]
     elif recurring:
         state = "recurrence"
     elif after:
-        if len(values) == 1:
+        if len(values) == 1 or values[0] is None:
             state = "violation"
         elif set(after) - set(before):
             state = "regression"
         else:
             state = "existing"
+    elif values[0] is None:
+        state = evidence[0]
     elif missing:
         state = "review" if changed else "unknown"
     elif before:
         state = "fixed"
     else:
         state = "pass"
-    if state in ("unknown", "flaky"):
-        before, after, recurring = [], [], []
-    return dict(state=state, expected=answers, missing=missing, before_failed=before,
+    return dict(state=state, stability=evidence, expected=answers, missing=missing, before_failed=before,
                 failed=after, recurring=recurring, samples=samples)
 
 

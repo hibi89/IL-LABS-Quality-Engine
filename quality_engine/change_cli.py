@@ -48,7 +48,7 @@ def register(subcommands):
             p.add_argument("--seed", type=int, default=0)
             p.add_argument("--policy", choices=POLICIES, default="explore")
             p.add_argument("--independent", type=int, default=1, help="protected extra probes")
-            p.add_argument("--shrink", type=int, default=32 if name == "demo" else 0,
+            p.add_argument("--shrink", type=int,
                            help="calls reserved for one-switch reduction")
         if name != "plan":
             p.add_argument("--out", type=Path, required=True)
@@ -76,8 +76,9 @@ def _inputs(args):
         spec, rules = record["spec"], record["oracle"]
         options.update(replay=record["cases"], seed=record["seed"])
     else:
+        default = min(32, args.budget//4) if args.mode == "demo" else 0
         options.update(seed=args.seed, policy=args.policy, independent_count=args.independent,
-                       shrink=args.shrink)
+                       shrink=default if args.shrink is None else args.shrink)
         if args.mode == "demo":
             spec, rules = shop()
             targets = [target(build) for build in STAGES[args.stage]]

@@ -72,9 +72,16 @@ def preview(plan):
     cases, fixed, _, sample = prepare(plan)
     minimum = sum(price(plan, cases[cid]) for cid in fixed)
     protected = sum(price(plan, cases[cid]) for cid in sample)
-    missing = [cid for cid, c in cases.items() if not expected(plan["oracle"], c)]
+    fields = {f["id"]: set(f["fields"]) for f in plan["spec"]["flows"]}
+    missing = {}
+    for cid, case in cases.items():
+        bound = {a["field"] for a in expected(plan["oracle"], case).values()}
+        gap = fields[case.flow] - bound
+        if gap:
+            missing[cid] = sorted(gap)
     return dict(plan_id=digest(plan), candidates=len(cases), mandatory=fixed,
                 mandatory_calls=minimum, independent=sample, independent_calls=protected,
                 budget=plan["budget"], timeout_ms=plan["timeout_ms"],
                 fits=minimum+protected <= plan["budget"], no_oracle=missing,
+                target_builds=[t["build"] for t in plan["targets"]],
                 costs={cid: price(plan, case) for cid, case in cases.items()})

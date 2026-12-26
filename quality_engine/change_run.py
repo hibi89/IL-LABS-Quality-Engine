@@ -80,7 +80,8 @@ class _Run:
                    calls=self.log.index-start, first_call=start+1, **result)
         self.rows[case.id] = row
         current = samples[-1]
-        if len(current) == 2 and current[0]["status"] == "ok" and current[0] == current[1]:
+        if (len(current) == 2 and current[0]["status"] == "ok"
+                and canonical(current[0]) == canonical(current[1])):
             signature = "ok", (), digest(current[0]["value"])
         else:
             signature = "unavailable", (), ()
