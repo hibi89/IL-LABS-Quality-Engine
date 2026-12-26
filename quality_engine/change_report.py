@@ -115,6 +115,12 @@ def _card(row, labels, expanded=False):
     why = escape(REASONS.get(row["reason"], row["reason"]))
     detail = ("단회 관찰입니다. 반복 안정성은 확인하지 않았습니다." if state == "sampled"
               else "관찰값은 1차 / 2차 순서입니다.")
+    notes = "".join(f"<p>{escape(build)} · 반복값 변동　{escape(', '.join(fields))}</p>"
+                    for build, fields in zip(labels, row["unstable_fields"]) if fields)
+    for code, text in (("introduced", "새 회귀"), ("existing", "기존 위반"),
+                       ("unclassified", "위반 시작 시점 미확인"), ("recurring", "승인 사례 재발")):
+        if row[code]:
+            notes += f"<p>{text}　{escape(', '.join(row[code]))}</p>"
     return f"""<details class="card {shade}" data-state="{state}"{' open' if expanded else ''}>
 <summary><b>{STATES[state]}</b><code>{escape(row['id'])}</code>
 <span>{basis} · {why} · {row['calls']}회</span></summary>
@@ -122,12 +128,12 @@ def _card(row, labels, expanded=False):
 {f'<p>초기화 → {steps} → 상태 조회</p>' if steps else ''}
 <div class="scroll"><table class="observed"><thead><tr><th>관찰값 · 규칙</th><th>기대값</th>{headers}</tr></thead>
 <tbody>{table}</tbody></table></div>
-<small>{detail} 최초 호출 #{row['first_call']}</small></div></details>"""
+{notes}<small>{detail} 최초 호출 #{row['first_call']}</small></div></details>"""
 
 
 def _highlight(row):
     if row["failed"]:
-        rule = row["failed"][0]
+        rule = (row["recurring"] or row["introduced"] or row["failed"])[0]
         answer = row["expected"][rule]
         field = answer["field"]
         value = row["samples"][-1][0]["value"][field]

@@ -143,12 +143,12 @@ class _Run:
         missing = [cid for cid in self.fixed if cid not in self.rows]
         if missing:
             self.stop.add("mandatory_gap")
-        if not missing and not self.plan["replay"]:
+        if (not missing or self.blocked) and not self.plan["replay"]:
             for cid in self.independent:
                 self.visit(self.cases[cid], "independent")
             if any(cid not in self.rows for cid in self.independent):
                 self.stop.add("independent_gap")
-            if "independent_gap" not in self.stop and "timeout" not in self.stop:
+            if ("independent_gap" not in self.stop or self.blocked) and "timeout" not in self.stop:
                 floor = min(self.left, self.plan["shrink"])
                 if self.left > floor:
                     def select(case, reason):
@@ -156,6 +156,10 @@ class _Run:
                             return None
                         return self.visit(case, reason, floor=floor)
                     pool = self.cases
+                    if self.blocked:
+                        # A failed reset stops every write. Keep read-only probes
+                        # available and retain every mandatory or sample gap.
+                        pool = {k: c for k, c in pool.items() if not c.sequence or k in self.rows}
                     if self.plan["prior"]:
                         seen = set(self.plan["prior"]["seen"])
                         pool = {k: c for k, c in self.cases.items() if k not in seen or k in self.rows}

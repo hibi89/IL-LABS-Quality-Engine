@@ -20,6 +20,8 @@ def judge(case, flow, samples, rules, approved, *, single=False):
     values = []
     failures = []
     evidence = []
+    unstable = []
+    comparable = []
     for trials in samples:
         successful = [s["value"] for s in trials if s["status"] == "ok"]
         status = ("sampled" if single else "unknown" if len(successful) < 2 else
@@ -27,27 +29,34 @@ def judge(case, flow, samples, rules, approved, *, single=False):
         evidence.append(status)
         value = successful[0] if status == "stable" else None
         values.append(value)
+        # A varying field cannot certify its own value. It must not hide a
+        # different, independently repeatable violation in the same response.
+        variable = sorted(k for k in flow["fields"] if len(successful) == 2 and
+                          canonical(successful[0][k]) != canonical(successful[1][k]))
+        unstable.append(variable)
+        comparable.append({key for key, rule in answers.items() if len(successful) == 2
+                           and rule["field"] not in variable})
         failures.append(sorted(
             key for key, rule in answers.items()
-            if value is not None and canonical(rule["value"]) != canonical(value[rule["field"]])
+            if key in comparable[-1] and
+            canonical(rule["value"]) != canonical(successful[0][rule["field"]])
         ))
     before = failures[0] if len(failures) == 2 else []
     after = failures[-1]
     changed = len(values) == 2 and canonical(values[0]) != canonical(values[-1])
     recurring = sorted(set(approved) & set(after))
+    baseline = comparable[0] if len(values) == 2 else set()
+    introduced = sorted(set(after) & (baseline - set(before)))
+    existing = sorted(set(after) & set(before))
+    unclassified = sorted(set(after) - baseline)
     if single:
         state = "sampled"
-    elif values[-1] is None:
-        state = evidence[-1]
     elif recurring:
         state = "recurrence"
     elif after:
-        if len(values) == 1 or values[0] is None:
-            state = "violation"
-        elif set(after) - set(before):
-            state = "regression"
-        else:
-            state = "existing"
+        state = "regression" if introduced else "violation" if unclassified else "existing"
+    elif values[-1] is None:
+        state = evidence[-1]
     elif values[0] is None:
         state = evidence[0]
     elif missing:
@@ -56,8 +65,9 @@ def judge(case, flow, samples, rules, approved, *, single=False):
         state = "fixed"
     else:
         state = "pass"
-    return dict(state=state, stability=evidence, expected=answers, missing=missing, before_failed=before,
-                failed=after, recurring=recurring, samples=samples)
+    return dict(state=state, stability=evidence, unstable_fields=unstable, expected=answers,
+                missing=missing, before_failed=before, failed=after, recurring=recurring,
+                introduced=introduced, existing=existing, unclassified=unclassified, samples=samples)
 
 
 def summarize(rows, pending, stopped):

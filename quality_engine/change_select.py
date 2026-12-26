@@ -66,7 +66,8 @@ def search(spec, cases, policy, seed, previous, visit):
     signatures = {name: Counter() for name in names}
     spent, counts, novelty = Counter(), Counter(), Counter()
     first_mask = {}
-    max_steps = {name: max(len(c.steps) for c in order if c.flow == name) for name in names}
+    max_steps = {name: max((len(c.steps) for c in order if c.flow == name), default=0)
+                 for name in names}
     last_new = {}
     templates = {}
     gate = {name: {} for name in names}
