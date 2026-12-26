@@ -243,6 +243,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m quality_engine")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
+    from . import change_cli
+    change_cli.register(sub)
     check = sub.add_parser('verify-run',help='check the latest campaign checkpoint without executing it')
     check.add_argument('folder',type=Path)
     for name, help_text in [("design", "plan binary inputs"),
@@ -325,6 +327,8 @@ def main(argv=None):
         if name == "motion":
             cmd.add_argument("--intervals", type=int, default=60)
     args = parser.parse_args(argv)
+    if args.command == "v3":
+        return change_cli.execute(args)
     try:
         if args.command=='verify-run':
             from .receipt import verify_run

@@ -80,7 +80,8 @@ class Journal:
         request = _decode(canonical(request))
         require(type(units) is int and 1<=units<=self.limit,'invalid observation cost')
         if measured:
-            require(phase=='recovery' and request.get('reserve')==units,'invalid variable cost')
+            require(phase in ('recovery', 'scenario') and request.get('reserve')==units,
+                    'invalid variable cost')
         key = digest([phase,request,units])
         if self.cursor<len(self.rows):
             row = self.rows[self.cursor]
