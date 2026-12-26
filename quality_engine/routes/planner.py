@@ -8,7 +8,7 @@ from ..contracts import keys, label, require, digest
 
 def domain(request):
     keys(request, ("schema", "project", "flow", "axes", "routes", "required",
-                   "fixed", "budget", "nodes", "pair_scope"), ("catalog",))
+                   "fixed", "budget", "nodes", "pair_scope"), ("catalog", "isolate"))
     if "catalog" in request:
         tag = label(request["catalog"])
         require(len(tag) == 64 and set(tag) <= set("0123456789abcdef"), "invalid catalog")
@@ -16,6 +16,9 @@ def domain(request):
     label(request["project"])
     label(request["flow"])
     n = len(names(request["axes"], 2, 8))
+    if "isolate" in request:
+        guards = names(request["isolate"], 1, n)
+        require(set(guards) <= set(request["axes"]), "unknown blocking axis")
     routes = request["routes"]
     require(type(routes) is list and len(routes) == 1 << n, "incomplete route table")
     masks = [i for i, path in enumerate(routes) if path is not None]
@@ -30,7 +33,17 @@ def domain(request):
     integer(request["nodes"], 0, 500000)
     integer(request["budget"], 0, 256)
     require(request["pair_scope"] in ("suite", "probes"), "unknown pair scope")
+    if "isolate" in request:
+        eligible = witnesses(request, masks)
+        require(set(request["required"]) <= {routes[i] for i in eligible},
+                "no isolated witness for required path")
     return n, masks
+
+
+def witnesses(request, masks):
+    """Other active blockers can hide a broken decision even on the right path."""
+    guards = sum(1 << request["axes"].index(k) for k in request.get("isolate", []))
+    return {m for m in masks if (m & guards).bit_count() <= 1}
 
 
 def _problem(req):
@@ -40,10 +53,11 @@ def _problem(req):
     paths = {v: 1 << (offset+i) for i, v in enumerate(sorted(req["required"]))}
     universe = 0
     rows = {}
+    eligible = witnesses(req, masks)
     for mask in masks:
         bits = sum(1 << (4*i + ((mask >> a) & 1)*2 + ((mask >> b) & 1))
                    for i, (a, b) in enumerate(columns))
-        rows[mask] = bits | paths.get(req["routes"][mask], 0)
+        rows[mask] = bits | (paths.get(req["routes"][mask], 0) if mask in eligible else 0)
         universe |= rows[mask]
     for mask in req["fixed"]:
         if req["pair_scope"] == "suite":

@@ -21,12 +21,18 @@ def coverage(request, probes, confirmed):
     if request["pair_scope"] == "probes":
         used.intersection_update(probes)
     missing = possible - _pairs(used, width)
-    reached = {request["routes"][m] for m in confirmed}
+    reached = {request["routes"][m] for m in confirmed if _isolated(request, m)}
     return dict(possible_pairs=len(possible), pairs=len(possible)-len(missing),
                 missing_pairs=[list(x) for x in sorted(missing)],
                 reached=sorted(reached),
                 missing_routes=sorted(set(request["required"])-reached),
                 missing_fixed=sorted(set(request["fixed"])-set(confirmed)))
+
+
+def _isolated(request, m):
+    bits = format(m, f"0{len(request['axes'])}b")[::-1]
+    return sum(bits[i] == "1" for i, name in enumerate(request["axes"])
+               if name in request.get("isolate", [])) <= 1
 
 
 def audit(request, offer):
@@ -70,7 +76,7 @@ def observations(request, offer, result):
     suggestions = []
     for path in report["missing_routes"]:
         options = [m for m, code in enumerate(request["routes"])
-                   if code == path and m not in excluded]
+                   if code == path and m not in excluded and _isolated(request, m)]
         suggestions.append(dict(route=path, untested=options))
     return dict(**report, drift=drift, unknown=unknown, business_failures=business,
                 alternatives=suggestions,

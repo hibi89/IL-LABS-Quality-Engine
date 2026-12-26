@@ -23,6 +23,21 @@ def covers(request, probes):
 
 
 class RoutePlans(TestCase):
+    def test_a_second_blocker_cannot_discharge_a_route(self):
+        req = dict(fixture()[0], routes=[int(bool(i & 4)) for i in range(16)],
+                   fixed=[0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 15],
+                   required=[0, 1], isolate=["stale", "pause"])
+        self.assertEqual(plan(dict(req, isolate=["pause"]))["minimum"], 1)
+        offer = plan(req)
+        self.assertTrue(any(4 <= m < 8 for m in offer["probes"]))
+        self.assertFalse(audit(req, offer)["missing_routes"])
+        for bad in (dict(isolate=["other"]), dict(isolate=["pause", "pause"]),
+                    dict(routes=[int(i >= 12) for i in range(16)])):
+            with self.assertRaises(ValueError):
+                plan(dict(req, **bad))
+        blocked = supplement(req, offer, req["fixed"], set(req["fixed"] + list(range(4, 8))))
+        self.assertEqual(blocked["state"], "NO_UNSEEN_COVER")
+
     def test_exact_with_exclusions_fixed_and_partial_requirements(self):
         for seed in range(60):
             rng = Random(seed)
