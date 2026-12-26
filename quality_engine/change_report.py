@@ -148,6 +148,16 @@ def _time(value):
     return escape(value[:16].replace("T", " ")) + " UTC"
 
 
+def _progress(result):
+    info = result["progress"]
+    if not info:
+        return ""
+    return (f'<p class="note">같은 판본의 {info["round"]}번째 조회입니다. '
+            f'이번에 새 입력 {info["new"]}건을 관찰했습니다. '
+            f'누적 방문 {info["visited"]}건 · 누적 {info["calls"]}회 호출. '
+            '판정과 아래 미관측 목록에는 이번 실행만 반영합니다.</p>')
+
+
 def html(plan, result):
     from .change_style import CSS, FILTER
     spec = plan["spec"]
@@ -191,6 +201,7 @@ def html(plan, result):
 {f'<p class="notice">{stops}</p>' if stops else ''}</section>
 <div class="tiles">{''.join(f'<div><span>{k}</span><b>{v}</b></div>' for k,v in tiles)}</div>
 <p class="note">입력별 사례 수입니다. 같은 원인이 여러 사례에 나타날 수 있습니다. 확인 범위는 선언한 입력과 규칙에 한정됩니다.</p>
+{_progress(result)}
 {f'<p class="note">단회 관찰 {len(result["sampled"])}건은 반복 안정성을 확인하지 않았습니다.</p>' if result["sampled"] else ''}
 <section><div class="line"><h2>판정과 재현 조건</h2><select aria-label="판정 필터"><option value="">전체 ({len(cases)})</option>{controls}</select></div>
 <p>기대값 출처　{provenance}</p>{cards or '<p>관측한 사례가 없습니다.</p>'}

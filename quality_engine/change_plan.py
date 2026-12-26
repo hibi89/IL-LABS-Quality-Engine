@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from .change_extension import link, validate_prior
 from .change_registry import check_reviews
 from .change_select import POLICIES, independent
 from .change_spec import anchors, copy_json, engine_version, expected, integer, validate, validate_rules
@@ -10,13 +11,16 @@ from .contracts import digest, keys, label, require
 
 def make_plan(spec, oracle, targets, *, budget=100, timeout_ms=30000, policy="guided",
               seed=0, independent_count=1, shrink=0, reviews=(), replay=(), effort="strict",
-              run_id=None, stamp=None):
+              run_id=None, stamp=None, extend=None):
     plan = copy_json(dict(schema="qe-run/1", engine=engine_version(), spec=spec, oracle=oracle,
                           targets=[t.identity() for t in targets], budget=budget,
                           timeout_ms=timeout_ms, policy=policy, seed=seed, shrink=shrink, effort=effort,
                           independent_count=independent_count, reviews=list(reviews),
-                          replay=list(replay), run_id=run_id or uuid4().hex,
+                          replay=list(replay), run_id=run_id or uuid4().hex, prior=None,
                           stamp=stamp or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    if extend is not None:
+        from .change_run import verify
+        plan["prior"] = link(*verify(extend))
     prepare(plan)
     return plan
 
@@ -42,7 +46,7 @@ def strategy(plan):
 def prepare(plan):
     keys(plan, ("schema", "engine", "spec", "oracle", "targets", "budget", "timeout_ms",
                 "policy", "seed", "independent_count", "shrink", "reviews", "replay",
-                "run_id", "stamp", "effort"))
+                "run_id", "stamp", "effort", "prior"))
     require(plan["schema"] == "qe-run/1" and plan["engine"] == engine_version(),
             "unsupported plan or different engine")
     label(plan["run_id"])
@@ -84,6 +88,7 @@ def prepare(plan):
     for cid in replay:
         fixed.setdefault(cid, "replay")
     sample = [] if replay else independent(cases, fixed, plan["independent_count"], plan["seed"])
+    validate_prior(plan, cases, fixed, sample, price)
     return cases, fixed, pins, sample
 
 
@@ -98,7 +103,8 @@ def preview(plan):
         gap = fields[case.flow] - bound
         if gap:
             missing[cid] = sorted(gap)
-    return dict(scope_id=scope_id(plan), candidates=len(cases), mandatory=fixed,
+    seen = len((plan["prior"] or {}).get("seen", ()))
+    return dict(scope_id=scope_id(plan), candidates=len(cases), mandatory=fixed, previously_seen=seen,
                 strategy=strategy(plan), effort=plan["effort"],
                 mandatory_calls=minimum, independent=sample, independent_calls=protected,
                 budget=plan["budget"], timeout_ms=plan["timeout_ms"],

@@ -52,6 +52,9 @@ def register(subcommands):
         p.add_argument("--timeout-ms", type=int, default=30000, help="total measured callback time")
         p.add_argument("--bank", type=Path, help="existing approved regression bank")
         if name != "replay":
+            if name in ("plan", "run"):
+                p.add_argument("--extend", type=Path,
+                               help="prior successful strict run on the same read-only build")
             p.add_argument("--seed", type=int, default=0)
             p.add_argument("--policy", choices=(*POLICIES, "guided"), default="guided")
             p.add_argument("--effort", choices=("strict", "triage"), default="strict",
@@ -89,7 +92,7 @@ def _inputs(args):
     else:
         default = min(32, args.budget//4) if args.mode == "demo" else 0
         options.update(seed=args.seed, policy=args.policy, independent_count=args.independent,
-                       effort=args.effort,
+                       effort=args.effort, extend=getattr(args, "extend", None),
                        shrink=default if args.shrink is None else args.shrink)
         if args.mode == "demo":
             spec, rules = shop()
@@ -162,6 +165,10 @@ def execute(args):
         # Do not print unknown keys or product response strings in CI logs.
         hints = {
             "preflight scope changed": "Run plan again and compare scope_id before contacting the target.",
+            "extension requires strict queries only": "Use strict read-only checks without reduction.",
+            "extension needs a stable passing run": "Review the previous run before starting fresh.",
+            "extension scope changed": "Use identical builds, rules and settings, or start a new run.",
+            "no unseen input or invalid visit list": "Check coverage. There may be no remaining input.",
             "replay requires the original review bank": "Supply the original --bank including all reviews.",
             "sequence requires explicit test action permission": "Isolated test actions require --allow-test-actions.",
             "missing or unsafe receipt store": "Check the existing --bank file.",

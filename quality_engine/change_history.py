@@ -2,6 +2,7 @@
 from html import escape
 from pathlib import Path
 
+from .change_extension import link
 from .change_report import STATES, VERDICTS, html, _time
 from .change_run import verify
 from .change_style import CSS
@@ -21,12 +22,17 @@ def timeline(runs):
                 "duplicate or unordered run")
         ids.add(plan["run_id"])
         last_stamp = plan["stamp"]
-        approvals = {r["event_id"] for r in plan["reviews"]}
+        approvals = {digest(r) for r in plan["reviews"]}
         missing = prior_reviews - approvals
         prior_reviews.update(approvals)
         baseline = plan["targets"][0] if len(plan["targets"]) == 2 else None
         candidate = plan["targets"][-1]
-        connected = previous is None or previous == baseline
+        if plan["prior"] is not None:
+            connected = position > 0 and plan["prior"]["parent"] == digest(runs[position-1][1])
+            if connected:
+                require(plan["prior"] == link(*runs[position-1]), "inconsistent prior visits")
+        else:
+            connected = previous is None or previous == baseline
         previous = candidate
         index.append(dict(run_id=plan["run_id"], stamp=plan["stamp"], candidate=candidate,
                           baseline=baseline, connected=connected, missing_reviews=len(missing),
@@ -52,7 +58,7 @@ def render(history):
     columns, links = [], []
     for i, item in enumerate(builds, 1):
         build = escape(item["candidate"]["build"])
-        gap = "기준판 연결 미확인" if not item["connected"] else ""
+        gap = "이전 실행 연결 미확인" if not item["connected"] else ""
         if item["missing_reviews"]:
             gap += f" 검토 기록 {item['missing_reviews']}건 미연결"
         columns.append(f'<th><a href="run-{i}.html">{i:02}<span> · {build}</span></a></th>')

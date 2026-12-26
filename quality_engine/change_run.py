@@ -4,6 +4,7 @@ from pathlib import Path
 import sqlite3
 
 from .change_adapter import observe, operations, validate_observation
+from .change_extension import progress
 from .change_plan import make_plan, prepare, price, scope_id, strategy
 from .change_registry import reviews
 from .change_select import search
@@ -154,7 +155,11 @@ class _Run:
                         if self.left <= floor:
                             return None
                         return self.visit(case, reason, floor=floor)
-                    search(self.spec, self.cases, strategy(self.plan), self.plan["seed"],
+                    pool = self.cases
+                    if self.plan["prior"]:
+                        seen = set(self.plan["prior"]["seen"])
+                        pool = {k: c for k, c in self.cases.items() if k not in seen or k in self.rows}
+                    search(self.spec, pool, strategy(self.plan), self.plan["seed"],
                            self.signatures, select)
                 if floor:
                     self.reduce(floor)
@@ -169,6 +174,7 @@ class _Run:
                 "unconsumed or missing calls")
         return dict(schema="qe-change-result/1", run_id=self.plan["run_id"], plan_id=self.log.identity,
                     scope_id=scope_id(self.plan),
+                    progress=progress(self.plan, measured, self.log.index),
                     evidence_id=self.log.tip, verdict=verdict, mandatory_ok=ok,
                     strategy=strategy(self.plan), effort=self.plan["effort"], sampled=sorted(sampled),
                     repeated_coverage=coverage(self.spec, self.cases, repeated),
